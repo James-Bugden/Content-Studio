@@ -35,8 +35,8 @@ test('ADD-1 ADD-8: paste, split, untick one, confirm, land on the source with th
   await page.getByRole('link', { name: 'Add posts' }).click();
   await expect(page).toHaveURL(/\/add$/);
   await expect(page.getByRole('heading', { name: 'Add posts', level: 1 })).toBeVisible();
-  await expect(page.getByLabel('LinkedIn')).toBeChecked();
-  await expect(page.getByLabel('X', { exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'LinkedIn' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'X', exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Split into posts' })).toBeDisabled();
   await fillStep1(page);
   await expect(page.getByText(/of 30,000 characters/)).toBeVisible();
@@ -117,10 +117,10 @@ test('limits and edge states: too short, over the limit, upload, nothing ticked,
   await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(NOTES);
   await page.getByLabel('Or upload a file').setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
   await expect(page.getByRole('alert').filter({ hasText: 'Error:' })).toContainText('Upload a .md or .txt file');
-  await page.getByLabel('LinkedIn').uncheck();
-  await page.getByLabel('X', { exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'LinkedIn' }).uncheck();
+  await page.getByRole('checkbox', { name: 'X', exact: true }).uncheck();
   await expect(page.getByRole('button', { name: 'Split into posts' })).toBeDisabled();
-  await page.getByLabel('LinkedIn').check();
+  await page.getByRole('checkbox', { name: 'LinkedIn' }).check();
   await page.getByRole('button', { name: 'Split into posts' }).click();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
   for (const box of await page.getByRole('list', { name: 'Proposed posts' }).getByRole('checkbox').all()) await box.uncheck();
