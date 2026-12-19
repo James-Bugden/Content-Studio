@@ -184,7 +184,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
           <ReviewActions
             variant="band"
             imageHref="#panel-image"
-            onShowQa={() => document.querySelector<HTMLDetailsElement>('details[data-more-checks]')?.setAttribute('open', '')}
+            onShowQa={() => { const more = document.querySelector<HTMLDetailsElement>('details[data-more-checks]'); if (more) { more.open = true; more.scrollIntoView({ block: 'nearest' }); } }}
             libraryId={libraryId}
             reviewStatus={card.reviewStatus}
             blockers={card.gates.blockers}

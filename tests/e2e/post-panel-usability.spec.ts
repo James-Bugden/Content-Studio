@@ -252,3 +252,13 @@ test('findings from Check with AI open More checks so they are not hidden', asyn
   await expect(panel.locator('[data-qa-chips]')).toBeVisible();
   expect(await panel.locator('details[data-more-checks]').evaluate((el: HTMLDetailsElement) => el.open)).toBe(true);
 });
+
+test('Check with AI records the image decision and Approve at the top then works on the new revision', async ({ page }) => {
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const panel = dialog(page);
+  await panel.getByRole('button', { name: /Check with AI/ }).click();
+  await expect(panel.locator('[data-qa-chips]')).toBeVisible();
+  await expect(panel.locator('[data-image-verdict]').first()).toBeVisible();
+  await panel.getByRole('button', { name: 'Approve and queue' }).click();
+  await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
+});

@@ -102,11 +102,11 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
 
   useEffect(() => {
     const imageChanged = (event: Event) => {
-      if ((event as CustomEvent<{ libraryId: string }>).detail?.libraryId === model.libraryId && !snapshot.dirty) void reload(false);
+      if ((event as CustomEvent<{ libraryId: string }>).detail?.libraryId === model.libraryId) { onChanged?.(); if (!snapshot.dirty) void reload(false); }
     };
     window.addEventListener('cs:post-image-changed', imageChanged);
     return () => window.removeEventListener('cs:post-image-changed', imageChanged);
-  }, [model.libraryId, snapshot.dirty, reload]);
+  }, [model.libraryId, snapshot.dirty, reload, onChanged]);
 
   function reviewDone(card: ReviewCard, message: string) {
     if (snapshotRef.current.dirty || isAnyDirty()) {
@@ -190,8 +190,8 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
             assist={<AiAssist libraryId={model.libraryId} text={text} canEdit={canEdit} decided={model.visual.trim() !== '' && model.visual !== 'Undecided'} dirty={snapshot.dirty} revision={snapshot.sheetRevision}
               onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
               onQaResult={(proposal) => { setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 })); if (proposal.findings.length > 0) setMoreOpen(true); }}
-              onDecided={(decision, revision) => { editorHandle.current?.setRevision(revision); setModel((m) => ({ ...m, visual: decision })); }}
-              onRevision={(revision) => editorHandle.current?.setRevision(revision)} />}
+              onDecided={(decision, revision) => { editorHandle.current?.setRevision(revision); setModel((m) => ({ ...m, visual: decision })); onChanged?.(); }}
+              onRevision={(revision) => { editorHandle.current?.setRevision(revision); onChanged?.(); }} />}
             model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode}
             selection={model.contentProvider === 'db' ? selection : undefined}
             onSelectionChange={setSelection}

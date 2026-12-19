@@ -16,9 +16,9 @@ test('MIG-11 B1: importing a later Sheet edit clears a failed-save overlay befor
   await page.reload();
   // Drive remains canonical; a hand edit must appear in the comparison until
   // the owner explicitly chooses that version for the editor.
-  await page.getByText('Show the Sheet version', { exact: true }).click();
+  await page.getByText('Show the saved version', { exact: true }).click();
   await expect(page.getByText('Synthetic external R2', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Start from the Sheet version instead' }).click();
+  await page.getByRole('button', { name: 'Start from the saved version instead' }).click();
   await expect(page.getByLabel(/Post copy/)).toHaveValue('Synthetic external R2');
   await expect(page.getByText('Saved in the Sheet. Database refresh pending;', { exact: false })).toHaveCount(0);
 });
