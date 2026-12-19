@@ -86,7 +86,11 @@ export function generateSlots(range: SlotRange, existingIds: ReadonlySet<string>
     for (const p of DAILY_SLOT_PATTERN) {
       if (isPastSlot(day, p.time, clock.today, clock.now)) continue;
       const row = newSlotRow(day, p);
-      if (!existingIds.has(row.content_id)) rows.push(row);
+      if (existingIds.has(row.content_id)) continue;
+      // A Threads slot links to its X slot. When that X slot is already past (so not
+      // created) and does not exist, the Threads slot would be an orphan: skip it.
+      if (row.parent_content_id && !existingIds.has(row.parent_content_id) && !rows.some((r) => r.content_id === row.parent_content_id)) continue;
+      rows.push(row);
     }
   }
   return rows;

@@ -50,7 +50,13 @@ describe('SLOT-1: daily pattern and generator', () => {
 
   it('never creates a slot in the past: earlier days are skipped, and today keeps only slots still ahead', () => {
     const rows = generateSlots({ from: '2026-12-17', to: '2026-12-19' }, new Set(), { today: '2026-12-19', now: '20:10' });
-    expect(rows.map((r) => r.content_id)).toEqual(['2026-12-19-2ND-TH', '2026-12-19-MAIN-LI']);
+    // Threads 2nd at 20:15 is still ahead but its X slot (20:00) has passed and does not exist: no orphan.
+    expect(rows.map((r) => r.content_id)).toEqual(['2026-12-19-MAIN-LI']);
+    expect(generateSlots({ from: '2026-12-19', to: '2026-12-19' }, new Set(['2026-12-19-2ND-X']), { today: '2026-12-19', now: '20:10' }).map((r) => r.content_id)).toEqual(['2026-12-19-2ND-TH', '2026-12-19-MAIN-LI']);
+    for (const now of ['08:10', '20:05']) {
+      const ids = generateSlots({ from: '2026-12-19', to: '2026-12-19' }, new Set(), { today: '2026-12-19', now }).map((r) => r);
+      for (const r of ids) if (r.parent_content_id) expect(ids.map((x) => x.content_id)).toContain(r.parent_content_id);
+    }
     expect(generateSlots({ from: '2026-12-01', to: '2026-12-18' }, new Set(), clock)).toEqual([]);
   });
 

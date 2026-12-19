@@ -59,6 +59,15 @@ begin
   ) then
     raise exception 'invalid slot row' using errcode = '22023';
   end if;
+  -- A Threads slot needs its X slot, already stored or in this same request.
+  if exists (
+    select 1 from jsonb_array_elements(p_rows) e
+    where (e->>'parent_content_id') is not null
+      and not exists (select 1 from public.content_studio_schedule s where s.content_id = e->>'parent_content_id')
+      and not exists (select 1 from jsonb_array_elements(p_rows) o where o->>'content_id' = e->>'parent_content_id')
+  ) then
+    raise exception 'slot parent missing' using errcode = '22023';
+  end if;
 
   with ins as (
     insert into public.content_studio_schedule as t

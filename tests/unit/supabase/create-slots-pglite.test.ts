@@ -97,6 +97,14 @@ describe('SLOT-3', () => {
     expect(await ids()).toHaveLength(0);
   });
 
+  it('rejects a Threads slot whose X slot is neither stored nor in the request, and accepts it once the X slot exists', async () => {
+    const th = rowsFor('2090-12-30', '2090-12-30').find(r => r.content_id.endsWith('MAIN-TH'))!;
+    await expect(create('op_pg_slots_0014', '2090-12-30', '2090-12-30', [th])).rejects.toThrow();
+    expect(await ids()).toHaveLength(0);
+    await create('op_pg_slots_0015', '2090-12-30', '2090-12-30', rowsFor('2090-12-30', '2090-12-30').filter(r => r.content_id.endsWith('MAIN-X')));
+    expect(await create('op_pg_slots_0016', '2090-12-30', '2090-12-30', [th])).toMatchObject({ ok: true, created: 1 });
+  });
+
   it('refuses a day in the past according to Taipei time', async () => {
     await expect(create('op_pg_slots_0011', '2020-01-01', '2020-01-01', DAILY_SLOT_PATTERN.map(p => newSlotRow('2020-01-01', p)))).rejects.toThrow();
     expect(await ids()).toHaveLength(0);

@@ -37,7 +37,7 @@ export function AddSlots({ plan, variant = 'action' }: { plan: SlotPlan; variant
 
   return (
     <section aria-label="Add slots" data-add-slots={variant} className="flex flex-col gap-2">
-      {!open && !(result && result.ok) ? (
+      {!open ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {plan.low ? <p data-slots-prompt>{promptLine(plan)}</p> : null}
           <button type="button" className={buttonClass('secondary', variant === 'prompt' ? 'sm' : 'md')} onClick={begin}>Add slots</button>
