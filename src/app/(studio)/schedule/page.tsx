@@ -94,21 +94,30 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       ? { label: formatMonth(month), unit: 'month' as const, prev: addMonths(month, -1), next: addMonths(month, 1) }
       : { label: formatWeekRange(week), unit: 'week' as const, prev: addDays(week, -7), next: addDays(week, 7) };
 
+  const canAdd = actor.role === 'owner' && board.slotPlan;
+  const addSlots = canAdd ? <div className="my-3"><AddSlots plan={board.slotPlan!} /></div> : null;
+  const selectedDay = view === 'month' ? parseIsoDate(sp.day) : null;
+
   return (
     <>
       <PageHeader title="Calendar" description="Taipei time" />
-      {actor.role === 'owner' && board.slotPlan ? <div className="mb-4"><AddSlots plan={board.slotPlan} /></div> : null}
+      {canAdd && board.slotPlan!.low ? addSlots : null}
       <NeedsStrip
         heading={isThisWeek ? 'Needs you this week' : `Needs you in the week of ${formatDayLong(stripWeek)}`}
         emptyText={isThisWeek ? 'Nothing needs you this week.' : 'Nothing needs you that week.'}
         items={needs}
       />
-      <CalendarNav view={view} period={period} week={week} month={month} />
-      <StatusLegend className="mt-2" />
+      <CalendarNav view={view} period={period} week={week} />
+      <StatusLegend className="mt-3" />
       {syncRows.length > 0 ? <CalendarAutoSync rows={syncRows} /> : null}
       <div className="mt-4">
-        {board.slots.length === 0 ? <StateView kind="empty" nextStep={null} /> : view === 'month' ? (
-          <MonthGrid grid={grid} today={board.today} slots={board.slots} />
+        {board.slots.length === 0 ? (
+          <>
+            <StateView kind="empty" title="There are no slots in this period." nextStep={null} />
+            {canAdd && !board.slotPlan!.low ? addSlots : null}
+          </>
+        ) : view === 'month' ? (
+          <MonthGrid grid={grid} today={board.today} slots={board.slots} selected={selectedDay} />
         ) : (
           <>
             {view === 'week' ? <WeekGrid className="hidden lg:grid" start={week} today={board.today} slots={board.slots} /> : null}
@@ -116,6 +125,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </>
         )}
       </div>
+      {board.slots.length > 0 && canAdd && !board.slotPlan!.low ? addSlots : null}
     </>
   );
 }

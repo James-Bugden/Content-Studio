@@ -16,15 +16,22 @@ const slot: SlotSummary = {
   step: { kind: 'send_to_typefully', action: 'Send to Typefully', why: 'Ready to send.', urgency: 'soon' },
 };
 
-it.each([['Ready', 'Not in Typefully'], ['Planned', 'Not scheduled'], ['Scheduled', 'Scheduled'], ['Published', 'Published']])('keeps %s explicit as "%s" rather than calling it in review', (statusLabel, words) => {
+it.each([
+  ['Ready', 'In slot, not in Typefully', null],
+  ['Planned', 'In slot, not in Typefully', 'Draft in Typefully, not set to publish yet'],
+  ['Scheduled', 'Scheduled in Typefully', null],
+  ['Published', 'Published', null],
+])('shows %s as the plain state "%s", never as a fifth state', (statusLabel, words, note) => {
   render(<StatusLine slot={{ ...slot, statusLabel }} />);
   expect(screen.getByText(words)).toBeTruthy();
   expect(screen.queryByText('In review')).toBeNull();
+  if (note) expect(screen.getByText(note)).toBeTruthy();
+  else expect(document.querySelector('[data-state-note]')).toBeNull();
 });
 
 it('keeps an urgent action visible beside the existing publication status and preserves the panel URL', () => {
   render(<ListSlotCard slot={{ ...slot, statusLabel: 'Scheduled', step: { kind: 'update_chinese', action: 'Update Chinese', why: 'X changed.', urgency: 'now' } }} past={false} />);
-  expect(screen.getByText('Scheduled')).toBeTruthy();
+  expect(screen.getByText('Scheduled in Typefully')).toBeTruthy();
   expect(screen.getByText('Update Chinese')).toBeTruthy();
   const link = screen.getByRole('link');
   expect(link.getAttribute('href')).toBe('/schedule?view=list&week=2026-09-28&slot=2026-10-01-MAIN-X');

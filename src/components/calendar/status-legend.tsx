@@ -1,6 +1,6 @@
-import { STATUS_LEGEND } from '@/domain/calendar';
+import { StateLegend } from './state-mark';
 
-/** One line under Calendar and Next up that says what each status word means. */
+/** The one legend (four plain states) used by every Calendar view and by Next up. */
 export function StatusLegend({ className = '' }: { className?: string }) {
-  return <p data-testid="status-legend" className={`text-xs text-ink-soft ${className}`}>{STATUS_LEGEND}</p>;
+  return <StateLegend className={className} />;
 }

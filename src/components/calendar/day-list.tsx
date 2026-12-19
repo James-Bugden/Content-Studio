@@ -1,5 +1,5 @@
 import type { SlotSummary } from '@/domain/board';
-import { collapseEmptyRuns, dayWorthListing, formatDayLong, runSummary, slotStatus, sortByTime } from '@/domain/calendar';
+import { collapseEmptyRuns, dayWorthListing, formatDayLong, runSummary, slotNote, sortByTime } from '@/domain/calendar';
 import { addDays } from '@/domain/schedule';
 import { OpenPanelLink } from '../panel/open-panel-link';
 import { ListSlotCard } from './slot-card';
@@ -62,18 +62,12 @@ function EmptyRun({ slots }: { slots: SlotSummary[] }) {
       </summary>
       <ul className="flex flex-col border-t border-line">
         {slots.map((s) => {
-          const st = slotStatus(s);
+          const note = slotNote(s);
           return (
             <li key={s.contentId} data-content-id={s.contentId} className="flex min-h-11 items-center justify-between gap-2 border-b border-line px-3 last:border-b-0">
               <span>
                 <ListPlatform platform={s.platform} /> · <span className="tabular-nums">{s.time}</span>
-                {st.look !== 'open' ? (
-                  <span className="text-ink-soft">
-                    {' '}
-                    · {st.look === 'waiting' ? null : <span aria-hidden="true">{st.glyph} </span>}
-                    {st.label}
-                  </span>
-                ) : null}
+                {note ? <span className="text-ink-soft"> · {note}</span> : null}
               </span>
               {s.step.kind === 'fill_slot' ? (
                 <OpenPanelLink target={{ slot: s.contentId }} label={`Fill ${s.platform} ${s.time}`} className="inline-flex min-h-11 items-center px-3 font-semibold text-primary underline">

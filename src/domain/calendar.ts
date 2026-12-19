@@ -177,7 +177,68 @@ export type SlotStatus = { glyph: string; label: string; look: SlotLook };
 
 /** The one set of words for where a post is, used on Calendar and Next up. */
 export const STATUS_WORDS = { scheduled: 'Scheduled', draft: 'Not scheduled', notSent: 'Not in Typefully' } as const;
-export const STATUS_LEGEND = 'Scheduled: set to publish in Typefully. Not scheduled: in Typefully, not set to publish yet. Not in Typefully: approved, not sent.';
+
+/**
+ * The four plain states of a slot (CS-101). One mapping from stored values, used by Week,
+ * Month, List and Next up "Coming up". Anything else the owner may need to know (in review,
+ * waiting for X, needs Chinese update, a Typefully error) is a note on the card, not a state.
+ */
+export const SLOT_STATES = ['empty', 'in_slot', 'scheduled', 'published'] as const;
+export type SlotState = (typeof SLOT_STATES)[number];
+
+/** Each mark differs in shape as well as colour: dashed ring, half ring, half disc, tick. */
+export const SLOT_STATE_META: Record<SlotState, { label: string; mark: string }> = {
+  empty: { label: 'Empty slot', mark: '○' },
+  in_slot: { label: 'In slot, not in Typefully', mark: '◔' },
+  scheduled: { label: 'Scheduled in Typefully', mark: '◐' },
+  published: { label: 'Published', mark: '✓' },
+};
+
+export function slotState(s: Pick<SlotSummary, 'empty' | 'statusLabel'>): SlotState {
+  if (s.empty) return 'empty';
+  if (s.statusLabel === 'Published') return 'published';
+  if (s.statusLabel === 'Scheduled') return 'scheduled';
+  return 'in_slot';
+}
+
+/**
+ * The secondary line on a card: a condition that is not one of the four states. Null when
+ * the state says it all.
+ */
+export function slotNote(s: SlotSummary): string | null {
+  if (s.empty) {
+    if (s.step.kind === 'wait') return 'Waiting for X';
+    if (s.step.kind === 'done' && s.step.action === 'Missed') return 'Missed';
+    return null;
+  }
+  switch (s.statusLabel) {
+    case 'Published':
+    case 'Scheduled':
+    case 'Ready':
+      return null;
+    case 'Planned':
+    case 'Typefully Draft':
+      return 'Draft in Typefully, not set to publish yet';
+    case 'Error':
+      return 'Typefully error';
+    case 'Unrecognised':
+      return 'Needs a fix';
+    default:
+      return 'In review';
+  }
+}
+
+/** One short line for "Needs you this week": "2 Chinese versions to update, 5 empty slots". */
+export function needsSummary(items: SlotSummary[]): string {
+  const zh = items.filter((s) => ['update_chinese', 'translate', 'review_chinese'].includes(s.step.kind)).length;
+  const fills = items.filter((s) => s.step.kind === 'fill_slot').length;
+  const other = items.length - zh - fills;
+  const parts: string[] = [];
+  if (zh) parts.push(plural(zh, 'Chinese version to update', 'Chinese versions to update'));
+  if (other) parts.push(plural(other, 'post to finish', 'posts to finish'));
+  if (fills) parts.push(plural(fills, 'empty slot', 'empty slots'));
+  return parts.join(', ');
+}
 
 /** Status in words with a glyph, so it never depends on colour (UX-07). */
 export function slotStatus(s: SlotSummary): SlotStatus {

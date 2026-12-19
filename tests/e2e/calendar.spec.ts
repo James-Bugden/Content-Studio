@@ -58,6 +58,7 @@ test.describe('desktop, 1280 px', () => {
   test('"Needs you this week" lists Update Chinese for 2 October first, as urgent', async ({ page }) => {
     await page.goto('/schedule');
     const strip = page.getByRole('region', { name: 'Needs you this week' });
+    await strip.getByText('Show', { exact: true }).click();
     const first = strip.locator('[data-task-content-id]').first();
     await expect(first).toHaveAttribute('data-task-content-id', '2026-10-02-MAIN-X');
     await expect(first).toHaveAttribute('data-urgency', 'now');
@@ -70,7 +71,8 @@ test.describe('desktop, 1280 px', () => {
   test('clicking an open slot card puts its Content ID in the URL for the panel', async ({ page }) => {
     await page.goto('/schedule?week=2026-10-01');
     const card = visibleCard(page, '2026-10-01-2ND-X');
-    await expect(card).toContainText('Open · 20:00');
+    await expect(card).toContainText('20:00');
+    await expect(card).toContainText('Empty slot');
     await expect(card).toContainText('Fill');
     await card.getByRole('link').click();
     await expect(page).toHaveURL(/[?&]slot=2026-10-01-2ND-X(&|$)/);
@@ -82,20 +84,45 @@ test.describe('desktop, 1280 px', () => {
     await expect(visibleCard(page, '2026-10-03-MAIN-TH')).toContainText('Waiting for X');
   });
 
-  test('month view shows filled/total per platform and a day opens its week', async ({ page }) => {
-    await page.goto('/schedule?view=month&month=2026-10');
+  test('CAL-3: month shows one mark per slot, tells no-slot days apart, opens a day in place, and starts on today', async ({ page }) => {
+    // Opening Month from the week view lands on the month that holds today (2026-09-30), not on a pinned URL.
+    await page.goto('/schedule?week=2026-10-12');
+    await page.getByRole('link', { name: 'Month', exact: true }).click();
+    await expect(page).toHaveURL(/view=month/);
     const grid = page.getByTestId('month-grid');
-    const oct1 = grid.locator('[data-date="2026-10-01"]');
-    await expect(oct1).toContainText('X 1/2', { useInnerText: true });
-    await expect(oct1).toContainText('Threads 1/2', { useInnerText: true });
-    await expect(oct1).toContainText('LinkedIn 0/1', { useInnerText: true });
-    const oct2 = grid.locator('[data-date="2026-10-02"]');
-    await expect(oct2).toContainText('2 urgent');
+    await expect(grid).toBeVisible();
+    await expect(page.getByText('September 2026')).toBeVisible();
     await expect(grid.locator('[data-date="2026-09-30"]')).toContainText('Today', { useInnerText: true });
-    await oct2.getByRole('link').click();
-    await expect(page).toHaveURL(/view=week&week=2026-10-02/);
-    await expect(page.getByTestId('week-grid')).toBeVisible();
-    await expect(page.getByTestId('week-grid').locator('[data-day-header="2026-10-02"]')).toBeVisible();
+
+    await page.goto('/schedule?view=month&month=2026-10');
+    const oct1 = grid.locator('[data-date="2026-10-01"]');
+    // X has two slots (filled + empty), Threads two, LinkedIn one: five marks, labelled by platform.
+    await expect(oct1.locator('[data-state-mark]')).toHaveCount(5);
+    await expect(oct1.locator('[data-platform-marks="X"] [data-state-mark]')).toHaveCount(2);
+    await expect(oct1.locator('[data-platform-marks="LinkedIn"] [data-state-mark]')).toHaveCount(1);
+    await expect(oct1.locator('[data-platform-marks="X"]')).toContainText('X', { useInnerText: true });
+    await expect(oct1).not.toContainText('1/2');
+    await expect(oct1).toHaveAttribute('data-has-slots', 'yes');
+    // A day with no slots says so and is marked differently from a day of empty slots.
+    const oct20 = grid.locator('[data-date="2026-10-20"]');
+    await expect(oct20).toHaveAttribute('data-has-slots', 'no');
+    await expect(oct20).toContainText('No slots');
+    await expect(oct20.locator('[data-state-mark]')).toHaveCount(0);
+    // A day opens in place: same page, same view, that day's slots listed, the panel still opens.
+    await oct1.getByRole('link').click();
+    await expect(page).toHaveURL(/view=month/);
+    await expect(page).toHaveURL(/day=2026-10-01/);
+    const detail = page.getByTestId('month-day-detail');
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText('Thursday 1 October');
+    await expect(detail.locator('[data-content-id]')).toHaveCount(5);
+    await expect(detail.locator('[data-content-id="2026-10-01-MAIN-X"]')).toContainText('Your first offer is a draft.');
+    await expect(grid).toBeVisible();
+    await detail.locator('[data-content-id="2026-10-01-MAIN-X"]').getByRole('link').click();
+    await expect(page).toHaveURL(/slot=2026-10-01-MAIN-X/);
+    await expect(page).toHaveURL(/view=month/);
+    await page.goto('/schedule?view=month&month=2026-10&day=2026-10-20');
+    await expect(page.getByTestId('month-day-detail')).toContainText('No slots on this day');
   });
 
   test('Previous and Next move by a week, and Today comes back', async ({ page }) => {
@@ -113,6 +140,47 @@ test.describe('desktop, 1280 px', () => {
       await expectNoSeriousAxe(page);
     });
   }
+});
+
+test.describe('desktop, 1440 x 900', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('CAL-1: the first platform row is fully visible, and the summary line expands and collapses', async ({ page }) => {
+    await page.goto('/schedule');
+    const grid = page.getByTestId('week-grid');
+    await expect(grid).toBeVisible();
+    const row = await grid.locator('[data-platform-row="X"]').boundingBox();
+    expect(row).not.toBeNull();
+    // Every cell in the X row, not only its label, sits inside the first screen.
+    const cells = await grid.locator('[role="group"][aria-label^="X, "]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+    expect(cells).toHaveLength(7);
+    for (const bottom of cells) expect(bottom).toBeLessThanOrEqual(900);
+    // One summary line, list closed.
+    const strip = page.getByTestId('needs-strip');
+    await expect(page.getByTestId('needs-summary')).toContainText(/Chinese version/);
+    await expect(page.getByTestId('needs-summary')).toContainText(/empty slot/);
+    await expect(strip.locator('[data-task-content-id]').first()).toBeHidden();
+    await strip.getByText('Show', { exact: true }).click();
+    await expect(strip.locator('[data-task-content-id]').first()).toBeVisible();
+    await strip.getByText('Hide', { exact: true }).click();
+    await expect(strip.locator('[data-task-content-id]').first()).toBeHidden();
+    // The legend lists the four states once, above the grid, for every view.
+    await expect(page.getByTestId('status-legend').locator('li')).toHaveCount(4);
+    for (const path of ['/schedule?view=month&month=2026-10', '/schedule?view=list&week=2026-10-01']) {
+      await page.goto(path);
+      await expect(page.getByTestId('status-legend').locator('li')).toHaveCount(4);
+      await expect(page.getByTestId('needs-strip')).toBeVisible();
+    }
+  });
+
+  test('a filled week card shows time, hook and one of the four states; an empty one shows time, "Empty slot" and Fill', async ({ page }) => {
+    await page.goto('/schedule?week=2026-10-01');
+    const filled = visibleCard(page, '2026-10-01-MAIN-X');
+    await expect(filled).toContainText(/\d\d:\d\d/);
+    await expect(filled).toContainText('Your first offer is a draft.');
+    await expect(filled.locator('[data-state-label]')).toHaveCount(1);
+    await expect(visibleCard(page, '2026-10-01-2ND-X')).toContainText('Fill');
+  });
 });
 
 test.describe('phone, 375 px', () => {
@@ -151,6 +219,28 @@ test.describe('phone, 375 px', () => {
     await page.goto('/schedule?view=month&month=2026-10');
     await expect(page.getByTestId('month-grid')).toBeVisible();
     await expectNoHorizontalOverflow(page);
+  });
+
+  test('CAL-4: at 375 there is one list tab, no truncated labels, and the legend wraps in full', async ({ page }) => {
+    await page.goto('/schedule?week=2026-10-01');
+    const views = page.getByRole('navigation', { name: 'Calendar view' });
+    await expect(views.getByRole('link', { name: 'Week', exact: true })).toBeHidden();
+    await expect(views.getByRole('link', { name: 'List', exact: true })).toBeVisible();
+    await expect(views.getByRole('link', { name: 'Month', exact: true })).toBeVisible();
+    for (const path of ['/schedule?week=2026-10-01', '/schedule?view=list&week=2026-10-01', '/schedule?view=month&month=2026-10&day=2026-10-01']) {
+      await page.goto(path);
+      const clipped = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-state-label], [data-state-note], [data-testid="month-grid"] li a *, [data-testid="day-list"] a *')]
+          .filter((el) => el instanceof HTMLElement && el.offsetParent !== null && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline')
+          .map((el) => el.textContent?.trim().slice(0, 40)),
+      );
+      expect(clipped, path).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.goto('/schedule?week=2026-10-01');
+    for (const label of ['Empty slot', 'In slot, not in Typefully', 'Scheduled in Typefully', 'Published']) {
+      await expect(page.getByTestId('status-legend').getByText(label, { exact: true })).toBeVisible();
+    }
   });
 
   for (const path of ['/schedule?view=week&week=2026-10-01', '/schedule?view=month&month=2026-10', '/schedule?view=list&week=2026-10-01']) {

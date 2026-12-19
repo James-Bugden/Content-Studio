@@ -9,11 +9,16 @@ import {
   formatDayLong,
   formatWeekRange,
   monthGrid,
+  needsSummary,
   needsYou,
   parseIsoDate,
   parseMonth,
   parseView,
   runSummary,
+  SLOT_STATES,
+  SLOT_STATE_META,
+  slotNote,
+  slotState,
   slotStatus,
   sortByTime,
   urgentCount,
@@ -173,5 +178,63 @@ describe('status words that are not done (CS-098)', () => {
     expect(look('Published')).toBe('published');
     expect(look('Scheduled')).toBe('scheduled');
     for (const label of ['Planned', 'Typefully Draft', 'Ready']) expect(look(label), label).toBe('unscheduled');
+  });
+});
+
+describe('the four slot states (CS-101, CAL-2)', () => {
+  const state = (statusLabel: string, over: Partial<SlotSummary> = {}) => slotState(filled('2026-10-01-MAIN-X', '08:00', { statusLabel, ...over }));
+
+  it.each([
+    ['Published', 'published'],
+    ['Scheduled', 'scheduled'],
+    ['Planned', 'in_slot'],
+    ['Typefully Draft', 'in_slot'],
+    ['Error', 'in_slot'],
+    ['Unrecognised', 'in_slot'],
+    ['Ready', 'in_slot'],
+    ['EN Approved', 'in_slot'],
+    ['ZH Review', 'in_slot'],
+    ['In progress', 'in_slot'],
+  ])('a filled slot stored as %s is %s', (label, expected) => {
+    expect(state(label)).toBe(expected);
+  });
+
+  it('every empty slot is empty, whatever its label or step (open, waiting for X, missed)', () => {
+    expect(slotState(slot({ contentId: '2026-10-01-2ND-X' }))).toBe('empty');
+    expect(slotState(slot({ contentId: '2026-10-01-2ND-TH', step: step('wait', 'later', 'Waiting for X') }))).toBe('empty');
+    expect(slotState(slot({ contentId: '2026-09-29-2ND-X', statusLabel: 'Empty', step: step('done', 'none', 'Missed') }))).toBe('empty');
+    expect(slotState(slot({ contentId: '2026-10-01-2ND-X', statusLabel: 'Scheduled' }))).toBe('empty');
+  });
+
+  it('has exactly four states, each with its own words and its own mark', () => {
+    expect(SLOT_STATES).toHaveLength(4);
+    expect(new Set(SLOT_STATES.map((s) => SLOT_STATE_META[s].mark)).size).toBe(4);
+    expect(SLOT_STATES.map((s) => SLOT_STATE_META[s].label)).toEqual(['Empty slot', 'In slot, not in Typefully', 'Scheduled in Typefully', 'Published']);
+  });
+
+  it('other conditions are notes on the card, not states', () => {
+    expect(slotNote(slot({ contentId: '2026-10-01-2ND-TH', step: step('wait', 'later', 'Waiting for X') }))).toBe('Waiting for X');
+    expect(slotNote(slot({ contentId: '2026-09-29-2ND-X', step: step('done', 'none', 'Missed') }))).toBe('Missed');
+    expect(slotNote(slot({ contentId: '2026-10-01-2ND-X' }))).toBeNull();
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'ZH Review' }))).toBe('In review');
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }))).toMatch(/not set to publish/);
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Error' }))).toBe('Typefully error');
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Scheduled' }))).toBeNull();
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Published' }))).toBeNull();
+  });
+});
+
+describe('needsSummary', () => {
+  it('counts Chinese updates, other steps and empty slots in one short line', () => {
+    const items = [
+      slot({ contentId: '2026-10-02-MAIN-X', empty: false, step: step('update_chinese', 'now') }),
+      slot({ contentId: '2026-10-02-MAIN-TH', empty: false, step: step('update_chinese', 'now') }),
+      slot({ contentId: '2026-10-03-MAIN-X', empty: false, step: step('review', 'soon') }),
+      slot({ contentId: '2026-10-01-2ND-X' }),
+      slot({ contentId: '2026-10-01-3RD-X' }),
+    ];
+    expect(needsSummary(items)).toBe('2 Chinese versions to update, 1 post to finish, 2 empty slots');
+    expect(needsSummary([items[3]!])).toBe('1 empty slot');
+    expect(needsSummary([])).toBe('');
   });
 });
