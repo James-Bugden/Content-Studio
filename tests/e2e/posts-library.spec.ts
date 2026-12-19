@@ -328,7 +328,11 @@ test('a viewer sees the library and can open a post read-only', async ({ page })
   await expect(rows(page).first()).toBeVisible();
   await open(page, 'SYN-L001');
   const panel = page.getByRole('dialog');
-  await expect(panel.getByRole('button', { name: /^Save/ })).toHaveCount(0);
+  // Wait for the post itself: asserting absence before the panel has loaded proves nothing.
+  await expect(panel.getByTestId('panel-meta')).toBeVisible();
+  await expect(panel.getByText('Read-only access.').first()).toBeVisible();
+  // "Save & next" in the top bar only moves on when there is nothing to save; the viewer has no way to save a draft or approve.
+  await expect(panel.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Approve and queue' })).toHaveCount(0);
 });
 
