@@ -156,7 +156,7 @@ function build(): Services {
   if (env.CS_CONTENT_STORE === 'db') {
     const db = new SupabaseContentDb({ url: env.SUPABASE_READ_MODEL_URL!, serviceKey: env.SUPABASE_READ_MODEL_SERVICE_KEY!,
       authorizeWrite: async name => {
-        if (!['apply_patch', 'insert_queue_idea', 'restore_markdown_link', 'complete_markdown_export'].includes(name)
+        if (!['apply_patch', 'insert_queue_idea', 'insert_library_posts', 'restore_markdown_link', 'complete_markdown_export'].includes(name)
           || env.CS_CONTENT_WRITE_ENABLED === 'false' && name !== 'complete_markdown_export') throw new AppError('FORBIDDEN');
       } });
     const tokens = new ServiceAccountTokens(env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? '', env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY ?? '');

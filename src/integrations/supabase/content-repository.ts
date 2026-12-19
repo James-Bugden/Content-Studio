@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ContentDb, ContentPostRow, ContentScheduleRow, ContentTarget, ContentWrite } from '@/application/content-db';
-import type { ContentRepository, QueueIdeaCreate, SlotCreateRequest } from '@/application/ports';
+import type { ContentRepository, LibraryPostsCreate, QueueIdeaCreate, SlotCreateRequest } from '@/application/ports';
 import { AppError, isAppError } from '@/domain/errors';
 import { fingerprintValues } from '@/domain/hash';
 import { cellText, toLibraryItem, toScheduledPost, type LibraryPatch, type SchedulePatch } from '@/domain/mapping';
@@ -200,6 +200,42 @@ export class SupabaseContentRepository implements ContentRepository {
   updateLibrary(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>) { return this.write<LibraryRecord>('library', m.target.libraryId, m); }
   updateQueue(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>) { return this.write<LibraryRecord>('queue', m.target.libraryId, m); }
   updateSchedule(m: MutationEnvelope<{ contentId: string }, SchedulePatch>) { return this.write<ScheduleRecord>('schedule', m.target.contentId, m); }
+  /** Fields a brand-new post may set. Anything else (links, hook score, image files, history) stays untouched. */
+  static readonly NEW_POST_FIELDS: readonly string[] = ['state', 'contentSource', 'sourcePlatform', 'targetPlatform', 'slug', 'workflowRole', 'sourceMasterFile',
+    'pairKey', 'sourceTheme', 'copyrightQa', 'duplicateQa', 'reviewStatus', 'queueForSchedule', 'nextAction', 'funnelStage', 'currentHook',
+    'hookTemplate', 'hookType', 'draftContent', 'visualSource', 'hasImage', 'imageNextAction'];
+  async createLibraryPosts(m: LibraryPostsCreate): Promise<MutationResult<{ ids: string[] }>> {
+    const step = 'create library posts';
+    const fail = (code: AppError['code'], details?: Record<string, unknown>): MutationResult<{ ids: string[] }> => this.fail(m.operationId, step, code, details);
+    if (m.actor.role !== 'owner') return fail('FORBIDDEN');
+    if (this.revisionMode !== 'db') return fail('FORBIDDEN', { reason: 'read_only' });
+    if (!operationIdSchema.safeParse(m.operationId).success) return fail('VALIDATION_FAILED', { reason: 'operation_id' });
+    if (!/^[0-9a-f]{64}$/.test(m.contentHash)) return fail('VALIDATION_FAILED', { reason: 'content_hash' });
+    if (!m.source.trim() || m.source.length > 200 || !m.rows.length || m.rows.length > 40) return fail('VALIDATION_FAILED', { reason: 'batch' });
+    const seen = new Set<string>();
+    const rows: { id: string; data: Record<string, unknown> }[] = [];
+    try {
+      for (const row of m.rows) {
+        if (!libraryIdSchema.safeParse(row.id).success || seen.has(row.id)) return fail('VALIDATION_FAILED', { reason: 'identifier' });
+        seen.add(row.id);
+        const entries = Object.entries(row.cells);
+        if (!entries.length || entries.some(([field, value]) => !SupabaseContentRepository.NEW_POST_FIELDS.includes(field)
+          || typeof value !== 'string' || value.length > 50_000)) return fail('VALIDATION_FAILED', { reason: 'field_not_writable' });
+        rows.push({ id: row.id, data: contentPatch(row.cells as Record<string, string>) });
+      }
+      await this.schema();
+      // The hash is the caller's, over the confirmed content and never the IDs, so a retry that
+      // allocates different IDs still finds its own batch and is replayed instead of written twice.
+      const batchHash = m.contentHash;
+      const result = await this.db.insertLibraryPosts({ operationId: m.operationId, batchHash, actorHash: sha256(m.actor.sub), source: m.source, rows });
+      if (!result.ok) return fail(result.code ?? 'PROVIDER_UNAVAILABLE', result.code === 'CONFLICT' ? { reason: result.steps[0]?.reason ?? 'library_id_already_used' } : undefined);
+      if (!result.ids || result.ids.length !== rows.length) throw new AppError('SCHEMA_DRIFT');
+      return { ok: true, operationId: m.operationId, replayed: result.replayed === true, value: { ids: result.ids },
+        steps: [{ step, provider: 'db', status: result.replayed ? 'skipped_already_applied' : 'done' }] };
+    } catch (error) {
+      return fail(isAppError(error) ? error.code : 'PROVIDER_UNAVAILABLE');
+    }
+  }
   /** CS-102: create empty schedule slots in one transaction. Owner only; the operation ID is the idempotency key. */
   async createScheduleSlots(m: SlotCreateRequest): Promise<MutationResult<{ created: number; from: string; to: string }>> {
     const step = 'create schedule slots';

@@ -1,3 +1,4 @@
+import { AddedNotice } from '@/components/add-posts/added-notice';
 import { StatusBanner } from '@/components/shell-status';
 import type { Metadata } from 'next';
 import type { FilterDef } from '@/components/filter-bar';
@@ -53,10 +54,14 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   const lane = filters.lane ?? 'all';
   const legacy = (LEGACY_LANES as readonly string[]).includes(lane) ? (lane as (typeof LEGACY_LANES)[number]) : null;
+  const addedParam = typeof params.added === 'string' && /^\d{1,2}$/.test(params.added) ? Number(params.added) : 0;
+  const added = addedParam >= 1 && addedParam <= 40 ? addedParam : 0;
+  const heldParam = typeof params.held === 'string' && /^\d{1,2}$/.test(params.held) ? Number(params.held) : 0;
+  const held = heldParam < added ? heldParam : 0;
   const layout = params.layout === 'cards' ? 'cards' : 'table';
   const hrefWith = (change: Record<string, string | null>) => {
     const next = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (typeof v === 'string' && !(k in change) && k !== 'post' && k !== 'slot' && !(k === 'layout' && v !== 'cards')) next.set(k, v);
+    for (const [k, v] of Object.entries(params)) if (typeof v === 'string' && !(k in change) && k !== 'added' && k !== 'held' && k !== 'post' && k !== 'slot' && !(k === 'layout' && v !== 'cards')) next.set(k, v);
     for (const [k, v] of Object.entries(change)) if (v) next.set(k, v);
     const q = next.toString();
     return q ? `/review?${q}` : '/review';
@@ -105,6 +110,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         }
       />
       <div className="mt-4 flex flex-col gap-4">
+        {added > 0 ? <AddedNotice count={added} held={held} /> : null}
         <StatusBanner kind="capability"><CapabilityBanner capabilities={capabilities()} /></StatusBanner>
 
         <nav aria-label="Post tabs">

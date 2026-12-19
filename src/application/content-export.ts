@@ -310,7 +310,7 @@ export class ContentWriteCutover {
     this.repo = new Proxy(repo, { get: (target, property) => {
       const original = Reflect.get(target, property);
       if (property === 'capability') return () => ({ ...target.capability(), ...(this.readOnly ? { state: 'read_only' as const } : {}) });
-      if (!['updateLibrary', 'updateQueue', 'updateSchedule', 'createQueueIdea', 'createScheduleSlots'].includes(String(property)) || typeof original !== 'function') return typeof original === 'function' ? original.bind(target) : original;
+      if (!['updateLibrary', 'updateQueue', 'updateSchedule', 'createQueueIdea', 'createLibraryPosts', 'createScheduleSlots'].includes(String(property)) || typeof original !== 'function') return typeof original === 'function' ? original.bind(target) : original;
       return (mutation: { operationId: string }) => {
         if (this.readOnly) return Promise.resolve({ ok: false, operationId: mutation.operationId, code: 'FORBIDDEN', steps: [], details: { reason: 'rollback_read_only' } });
         const run = this.tail.then(async () => {

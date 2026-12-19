@@ -4,7 +4,7 @@ import { AI_MODELS, aiModelLabel, aiUsageViewSchema, type AiUsageView } from '@/
 import { AiUsageMeter, aiMoney } from './ai-usage-meter';
 import { buttonClass } from './button-styles';
 
-const FEATURES = { image_check: 'Check images', ascii_sketch: 'ASCII sketch', image_render: 'Create image', image_need: 'Image check', bank_image_tags: 'Image tags', english_qa: 'Check English', hooks: 'Hooks', zh_tw: 'Chinese adapt', zh_qa: 'Chinese check',
+const FEATURES = { image_check: 'Check images', ascii_sketch: 'ASCII sketch', image_render: 'Create image', image_need: 'Image check', bank_image_tags: 'Image tags', add_posts: 'Add posts', english_qa: 'Check English', hooks: 'Hooks', zh_tw: 'Chinese adapt', zh_qa: 'Chinese check',
   replies_ideas: 'Reply ideas', replies_rewrite: 'Reply rewrite', replies_translation: 'Reply translation', embeddings: 'Embeddings' };
 export function AiUsagePanel() {
   const [usage, setUsage] = useState<AiUsageView | null>(null);

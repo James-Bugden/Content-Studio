@@ -34,6 +34,8 @@ beforeAll(async () => {
   await pg.exec(readFileSync(MIGRATION, 'utf8'));
   // Replayable: the second application must change nothing and fail nothing.
   await pg.exec(readFileSync(MIGRATION, 'utf8'));
+  // CS-103 extends the same feature list; it comes later and is replayable too.
+  for (let run = 0; run < 2; run += 1) await pg.exec(readFileSync('supabase/migrations/20261219000200_add_posts_ai_feature.sql', 'utf8'));
 }, 120_000);
 
 afterAll(async () => {
@@ -86,7 +88,7 @@ describe('AI usage features', () => {
     );
     const listed = [...rows[0]!.definition.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]!).sort();
     expect(listed).toEqual([...aiFeatureSchema.options].sort());
-    for (const name of ['english_qa', 'hooks', 'zh_tw', 'zh_qa', 'replies_ideas', 'replies_rewrite', 'replies_translation', 'embeddings', 'image_check', 'ascii_sketch', 'image_render', 'image_need', 'bank_image_tags']) {
+    for (const name of ['english_qa', 'hooks', 'zh_tw', 'zh_qa', 'replies_ideas', 'replies_rewrite', 'replies_translation', 'embeddings', 'image_check', 'ascii_sketch', 'image_render', 'image_need', 'bank_image_tags', 'add_posts']) {
       expect(listed).toContain(name);
     }
   });

@@ -5,7 +5,8 @@ import type { AiGateway, AiResult, AiTask, AiTaskName } from '@/application/port
 import type { EnglishQaInput } from '@/application/english-qa';
 import type { HookInput } from '@/application/hooks';
 import type { ZhInput } from '@/application/zh-tw';
-import { fakeEnglishQa, fakeHooks, fakeImageNeed, fakeImageOptions, fakeZhTw } from './fake-generators';
+import type { SplitInput } from '@/application/add-posts';
+import { fakeAddPosts, fakeEnglishQa, fakeHooks, fakeImageNeed, fakeImageOptions, fakeZhTw } from './fake-generators';
 import type { ImageNeedInput } from '@/application/image-need';
 import type { ImageLayout } from '@/domain/image-options';
 import { AiCancelled, runTask, type ModelCaller } from './pipeline';
@@ -88,6 +89,8 @@ export class FakeAiGateway implements AiGateway {
         return fakeZhTw(input as ZhInput);
       case 'image_need':
         return fakeImageNeed(input as ImageNeedInput);
+      case 'add_posts':
+        return fakeAddPosts(input as SplitInput);
       case 'zh_qa':
         throw new AppError('CONFIG_MISSING', { reason: 'no_fake_for_task' });
     }

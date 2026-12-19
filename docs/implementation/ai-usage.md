@@ -93,3 +93,10 @@ The account menu meter shows the selected model's name. The list lives in `AI_MO
 
 Acceptance: AI-MODEL-1 to AI-MODEL-6 (`docs/testing/acceptance-ids.json`). After merge: apply the
 migration, then one real call per model checked in the ledger (not done in CI; no live calls).
+
+## Add posts (CS-103 / #264)
+
+The `add_posts` feature (the AI split on `/add`) uses the same gateway, cap, ledger and owner-chosen model. It is
+added to the ledger's feature list by `20261219000200_add_posts_ai_feature.sql` (idempotent, not applied by the build
+workflow); until applied the split fails closed. The notes sent to the model are not stored in the ledger or logged.
+See `docs/implementation/add-posts.md`.

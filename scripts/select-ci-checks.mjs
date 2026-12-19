@@ -19,7 +19,7 @@ export const CORE = [SMOKE, 'shell.spec.ts', 'auth.spec.ts', 'home.spec.ts'];
 
 // These only run with a store setting; the default projects ignore them.
 export const DB_READ_ONLY = ['content-read-cutover.spec.ts'];
-export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts', 'future-slots.spec.ts'];
+export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts', 'future-slots.spec.ts', 'add-posts.spec.ts'];
 // Run in the default projects and again against the database store (as nightly does).
 export const BOTH_STORES = ['markdown-authority.spec.ts', 'image-pipeline.spec.ts'];
 // Need their own servers or projects. Nightly only; the gate cannot run them.
@@ -54,6 +54,7 @@ export const RULES = [
   { re: /^src\/(application\/(hooks|english-qa)|domain\/hook)/, specs: ['ai.spec.ts', 'editor.spec.ts'] },
   { re: /^src\/(integrations\/ai\/|application\/ai-prompt|components\/adapt\/)/, specs: ['ai.spec.ts', 'ai-usage.spec.ts'] },
   { re: /^src\/(application\/(ai-usage|reply-ai-usage)|components\/(account-ai-usage|ai-usage)|app\/\(studio\)\/ai-usage|app\/api\/ai-usage|domain\/ai-usage)/, specs: ['ai-usage.spec.ts', 'ai.spec.ts'] },
+  { re: /^src\/(components\/add-posts\/|application\/add-posts|domain\/add-posts|app\/\(studio\)\/add\/|app\/api\/add-posts\/)/, specs: ['add-posts.spec.ts', 'review.spec.ts'] },
   { re: /^src\/(components\/review\/|application\/review|app\/\(studio\)\/review|app\/api\/review)/, specs: ['review.spec.ts', 'lists-nav.spec.ts'] },
   { re: /^src\/(components\/schedule\/|application\/(schedule|ready)|app\/\(studio\)\/(schedule|ready)|app\/api\/schedule)/, specs: ['schedule.spec.ts', 'ux-polish.spec.ts'] },
   { re: /^src\/(components\/(published|typefully)\/|application\/typefully|integrations\/typefully|lib\/typefully-route|app\/api\/typefully|app\/\(studio\)\/published)/, specs: ['typefully.spec.ts', 'database-writes.spec.ts'] },
