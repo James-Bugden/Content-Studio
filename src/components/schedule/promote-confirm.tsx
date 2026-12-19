@@ -16,8 +16,27 @@ import { ScheduledTypefully } from './scheduled-typefully';
  */
 type Result = { ok: true; replayed: boolean; contentId: string } | { ok: false; code: string; message?: string; problems?: string[]; blockers?: Gate[] };
 
-export function PromoteConfirm(props: { libraryId: string; contentId: string; slotLabel: string; /** Shown in the result line, e.g. LinkedIn. */ platform?: string; libraryRevision: string; scheduleRevision: string }) {
+export type ScheduledInfo = { contentId: string; slotLabel: string; platform?: string; replayed: boolean };
+
+/** The done message and the Typefully step that follows a successful slot write. */
+export function ScheduledDone({ info }: { info: ScheduledInfo }) {
   const router = useRouter();
+  return (
+    <div className="flex flex-col gap-3" data-testid="scheduled-done">
+      <InlineResult tone="success">
+        Scheduled for {info.slotLabel.replace(' \u00b7 ', ', ')}
+        {info.platform ? ` (${info.platform})` : ''}
+        {info.replayed ? ' (it was already there)' : ''}.{' '}
+        <button type="button" className="underline" onClick={() => router.push('/schedule')}>
+          Open the schedule
+        </button>
+      </InlineResult>
+      <ScheduledTypefully contentId={info.contentId} />
+    </div>
+  );
+}
+
+export function PromoteConfirm(props: { libraryId: string; contentId: string; slotLabel: string; /** Shown in the result line, e.g. LinkedIn. */ platform?: string; libraryRevision: string; scheduleRevision: string; /** The slot was written; the host refreshes its own state and may take over the done message. */ onScheduled?: (info: ScheduledInfo) => void }) {
   const [opId] = useState(() => newOperationId('promote'));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -32,24 +51,12 @@ export function PromoteConfirm(props: { libraryId: string; contentId: string; sl
       expectedScheduleRevision: props.scheduleRevision,
     });
     setBusy(false);
-    setResult(res.body as Result);
+    const body = res.body as Result;
+    setResult(body);
+    if (body.ok) props.onScheduled?.({ contentId: body.contentId, slotLabel: props.slotLabel, platform: props.platform, replayed: body.replayed });
   }
 
-  if (result?.ok) {
-    return (
-      <div className="flex flex-col gap-3">
-        <InlineResult tone="success">
-          Scheduled for {props.slotLabel.replace(' \u00b7 ', ', ')}
-          {props.platform ? ` (${props.platform})` : ''}
-          {result.replayed ? ' (it was already there)' : ''}.{' '}
-          <button type="button" className="underline" onClick={() => router.push('/schedule')}>
-            Open the schedule
-          </button>
-        </InlineResult>
-        <ScheduledTypefully contentId={result.contentId} />
-      </div>
-    );
-  }
+  if (result?.ok) return <ScheduledDone info={{ contentId: result.contentId, slotLabel: props.slotLabel, platform: props.platform, replayed: result.replayed }} />;
   const elapsedSlot = result && !result.ok && result.code === 'VALIDATION_FAILED'
     && result.problems?.length === 1 && result.problems[0] === 'This slot cannot be used.';
   return (

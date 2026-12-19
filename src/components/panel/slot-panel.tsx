@@ -81,7 +81,11 @@ export function SlotPanel({ contentId }: { contentId: string }) {
           <span className="text-ink-soft">: {step.why}</span>
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-
+          {step.kind === 'send_to_typefully' && !slot.empty ? (
+            <button type="button" className={buttonClass('primary')} onClick={() => { const el = document.getElementById('slot-typefully'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); }}>
+              {step.action}
+            </button>
+          ) : null}
           {slot.libraryId ? (
             <OpenPanelLink target={{ post: slot.libraryId }} className={buttonClass()}>
               Open the post
@@ -160,7 +164,7 @@ export function SlotPanel({ contentId }: { contentId: string }) {
               <p className="copy mt-2">{copy.finalContent}</p>
             </details>
           ) : null}
-          <div>
+          <div id="slot-typefully" tabIndex={-1} className="outline-none">
             {typefully ? (
               <TypefullyPanel initial={typefully} canEdit={canEdit} />
             ) : (

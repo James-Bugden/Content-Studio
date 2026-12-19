@@ -13,7 +13,7 @@ import { EditorWorkspace, type WorkspaceControl } from '../editor/editor-workspa
 import { ReviewActions } from '../review/review-actions';
 import { GuardedLink } from '../guarded-link';
 import { InlineResult } from '../inline-result';
-import { PromoteConfirm } from '../schedule/promote-confirm';
+import { PromoteConfirm, ScheduledDone, type ScheduledInfo } from '../schedule/promote-confirm';
 import { StateView } from '../state-view';
 import { GateChip } from '../status';
 import { PlatformPreview } from './platform-preview';
@@ -60,6 +60,10 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
   const control = useRef<WorkspaceControl>(null);
   /** Bumped when a change made outside the editor needs the editor to reload; a plain save never remounts it. */
   const [editorEpoch, setEditorEpoch] = useState(0);
+  /** Set once a slot is written, so the done message outlives the refresh that changes the Next band. */
+  const [scheduled, setScheduled] = useState<ScheduledInfo | null>(null);
+  const scheduledRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (scheduled) scheduledRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [scheduled]);
   const slotOptionsRef = useRef<PostPanelData['slotOptions']>([]);
   useEffect(() => { slotOptionsRef.current = load.state === 'ok' ? load.data.slotOptions : []; }, [load]);
   const pickSlot = useCallback(async (contentId: string, fallback: string[] = []) => {
@@ -209,7 +213,13 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
         ) : null}
       </section>
 
-      {step.kind === 'schedule' && canEdit ? (
+      {scheduled ? (
+        <section aria-label="Scheduled" ref={scheduledRef} className="rounded-lg border border-line bg-card p-3">
+          <ScheduledDone info={scheduled} />
+        </section>
+      ) : null}
+
+      {step.kind === 'schedule' && canEdit && !scheduled ? (
         <section aria-labelledby="slots-h" className="rounded-lg border border-line bg-card p-3">
           <h3 id="slots-h" className="font-semibold">
             Pick a slot
@@ -238,7 +248,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
                     <p className="copy line-clamp-2 text-ink-soft">{firstLine || '(no text yet)'}</p>
                   </div>
                 ) : null}
-                {previewSlot ? <PromoteConfirm key={`${preview.contentId}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(previewSlot.isoDate, previewSlot.time)} platform={summary.platform} libraryId={libraryId} contentId={preview.contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} /> : null}
+                {previewSlot ? <PromoteConfirm key={`${preview.contentId}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(previewSlot.isoDate, previewSlot.time)} platform={summary.platform} libraryId={libraryId} contentId={preview.contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} onScheduled={(info) => { setScheduled(info); router.refresh(); void refresh(); }} /> : null}
               </div>
             ) : (
               <InlineResult tone="warning">{preview.problems?.join(' ') || preview.message || 'This slot cannot be used.'}</InlineResult>
@@ -277,7 +287,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
 
       {tab === 'edit' ? (
         <div role="tabpanel" aria-label="Edit">
-          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} reviewActions={step.kind !== 'review'} inlineImage
+          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} autoFocus reviewActions={step.kind !== 'review'} inlineImage
             imageSection={({ checkHost, decisionShown }) => <ImageSection bare libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />}
             onSaved={() => { void refresh().then(() => { setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved.' }); onSaved?.(); }); }}
             onSaveFailed={onSaveFailed}

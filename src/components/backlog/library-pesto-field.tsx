@@ -68,7 +68,7 @@ export function LibraryPestoField({ libraryId, value, revision, canEdit, suggest
     setCurrent((c) => ({ ...c, value: previous }));
     setStatus({
       kind: 'error',
-      message: body.code === 'STALE_READ' ? 'This post changed in the Sheet. Reload, then try again.'
+      message: body.code === 'STALE_READ' ? 'This post changed. Reload, then try again.'
         : body.code === 'FORBIDDEN' ? 'Not saved: this account cannot edit posts.'
           : body.message || 'Not saved. Nothing was written.',
     });

@@ -53,7 +53,7 @@ export default async function VisualsPage() {
           />
         ) : null}
         {list.items.length === 0 ? (
-          <StateView kind="empty" title="The Content Library is empty" detail="There are no rows to decide visuals for." nextStep={null} />
+          <StateView kind="empty" title="There are no posts yet" detail="There are no rows to decide visuals for." nextStep={null} />
         ) : (
           <>
             <section aria-labelledby="open-h">

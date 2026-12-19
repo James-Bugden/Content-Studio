@@ -28,7 +28,7 @@ export function eligibilityBlockers(x: ScheduledPost): AdaptationBlocker[] {
   if (!x.contentStage) {
     out.push({ code: 'stage_missing', message: 'No content stage is set. The X copy must reach EN Approved first.' });
   } else if (!x.contentStage.ok) {
-    out.push({ code: 'stage_unrecognised', message: 'The content stage is not one Content Studio recognises. Correct it in the Sheet.' });
+    out.push({ code: 'stage_unrecognised', message: 'The content stage is not one Content Studio recognises. Correct it in Content Studio.' });
   } else if (CONTENT_STAGES.indexOf(x.contentStage.value) < EN_APPROVED_INDEX) {
     out.push({ code: 'not_en_approved', message: `The X copy is at ${x.contentStage.value}, not EN Approved yet.` });
   }

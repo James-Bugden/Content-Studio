@@ -542,7 +542,7 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
         <ConflictDialog
           open
           onClose={() => setStatus({ kind: 'idle' })}
-          title={status.provider === 'drive' ? 'The Markdown section changed after you opened it' : status.provider === 'db' ? 'The database row changed after you opened it' : 'The Sheet row changed after you opened it'}
+          title={status.provider === 'drive' ? 'The Markdown section changed after you opened it' : status.provider === 'db' ? 'The database row changed after you opened it' : 'The post changed after you opened it'}
           description={selection ? 'Nothing was overwritten. Platform selections or Chinese copy may also have changed. Use the current version to load those saved versions, or keep your English and platform versions to review again.' : 'Nothing was overwritten. Compare the three versions, then choose. Your edit stays in this tab either way.'}
           base={base}
           current={status.current}

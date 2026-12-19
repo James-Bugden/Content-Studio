@@ -78,7 +78,7 @@ export default async function PromotePage({
               </h2>
               {slot && !requestedOption ? <p className="mt-2 text-sm text-ink-soft">{requestedSlot ? `${slotLabel(requestedSlot.isoDate, '')} \u00b7 ${requestedSlot.platform} \u00b7 ${requestedSlot.slot}: ` : ''}This slot cannot be used. Choose another slot.</p> : null}
               {ctx.options.length === 0 ? (
-                <p className="mt-2 text-sm text-ink-soft">No available slot rows in the next three weeks. Add slot rows in the Sheet first.</p>
+                <p className="mt-2 text-sm text-ink-soft">No available slot rows in the next three weeks. Add slots in the schedule first.</p>
               ) : (
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                   {ctx.options.map((o) => (

@@ -165,7 +165,7 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
     run('link', `link:${draftId}`, { draftId }, (s) => (s.replayed ? 'This draft was already linked.' : 'Linked the Typefully draft to this post.'));
   const create = () =>
     run('create', 'create', { timing: 'plan' }, (s) =>
-      s.replayed ? 'An earlier attempt had already created the draft. It is now linked; no second draft was made.' : 'Created a planned draft in Typefully and linked it to this post.',
+      `${s.replayed ? 'An earlier attempt had already created the draft. It is now linked; no second draft was made.' : 'Created a planned draft in Typefully and linked it to this post.'} Next: schedule it in Typefully.`,
     );
 
   const readOnlyNote = canEdit ? null : <p className="text-sm text-ink-soft">Read only: only the owner can link, create or sync Typefully drafts.</p>;

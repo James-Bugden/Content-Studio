@@ -49,7 +49,7 @@ export default async function PublishedDetailPage({ params }: { params: Promise<
   const row = publishedRowView(record.value, record.revision, currentTime());
   return (
     <>
-      <PageHeader title={contentId} description={`${row.platformRaw || 'Unknown platform'} · published record from the Sheet. Times are Taipei.`} actions={back} />
+      <PageHeader title={contentId} description={`${row.platformRaw || 'Unknown platform'} · published record. Times are Taipei.`} actions={back} />
       <div className="mt-4 flex flex-col gap-4">
         {!isPublishedRow(record.value) ? (
           <StateView kind="empty" title="Not published" detail={`Typefully Status is ${row.typefullyStatus} and no publish time or post link is recorded.`} nextStep={null} />
