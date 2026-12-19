@@ -55,6 +55,7 @@ export function MarkdownImport({ titles = {} }: { titles?: Record<string, string
     try {
       const res = await applyBody(section, direction);
       if (!res.ok) throw new Error(res.code === 'STALE_READ' ? 'The preview is out of date. Preview the master again.' : 'Import could not complete. Your saved database draft is kept.');
+      setResults(prev => ({ ...prev, [section.libraryId]: { ok: true, text: direction === 'keep_db' ? 'Database body kept.' : 'Imported.' } }));
       setMessage(direction === 'keep_db' ? 'Database body kept. Drive was not changed.' : !section.differs ? 'The database already holds this Markdown body.' : 'Markdown section imported into the database.');
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Import failed.'); }
@@ -72,14 +73,15 @@ export function MarkdownImport({ titles = {} }: { titles?: Record<string, string
       else if (res.code === 'STALE_READ') next[section.libraryId] = { ok: false, stale: true, text: 'Changed since the preview, so nothing was written. Preview again to compare.' };
       else next[section.libraryId] = { ok: false, text: 'Could not be imported. Your saved database draft is kept.' };
     }
-    setResults(next);
+    setResults(prev => ({ ...prev, ...next }));
     const left = differing.length - imported;
     setMessage(`${imported} of ${differing.length} sections imported.${left ? ` ${left} not imported, listed below.` : ''}`);
     router.refresh();
     setBusy(false);
   }
-  const differing = preview?.sections.filter(section => section.differs) ?? [];
-  const matching = (preview?.sections.length ?? 0) - differing.length;
+  const shown = preview?.sections.filter(section => section.differs) ?? [];
+  const differing = shown.filter(section => !results[section.libraryId]?.ok);
+  const matching = (preview?.sections.length ?? 0) - shown.length;
   return <section id="markdown-import" className="rounded-lg border border-line bg-card p-4" aria-labelledby="markdown-import-h">
     <h2 id="markdown-import-h" className="text-lg font-semibold">Import Markdown master</h2>
     <p className="text-sm">Preview sections matched by Library ID. Compare exact text, then choose a direction for each section. Unmatched sections are not imported.</p>
@@ -90,15 +92,15 @@ export function MarkdownImport({ titles = {} }: { titles?: Record<string, string
     {preview?.refused.length ? <p className="text-sm">Duplicate sections refused: {preview.refused.join(', ')}. Give each Library ID one section, then preview again.</p> : null}
     {preview ? <p className="mt-2 text-sm" data-testid="import-match-count">
       {matching === 0 ? 'No section already matches.' : `${matching} ${matching === 1 ? 'section matches' : 'sections match'} the database and ${matching === 1 ? 'was' : 'were'} skipped.`}
-      {differing.length === 0 ? ' Nothing differs.' : ` ${differing.length} ${differing.length === 1 ? 'section differs' : 'sections differ'}.`}
+      {differing.length === 0 ? ' Nothing left to import.' : ` ${differing.length} ${differing.length === 1 ? 'section differs' : 'sections differ'}.`}
     </p> : null}
     {differing.length > 0 ? <div className="mt-2">
       <button type="button" className={buttonClass()} disabled={busy || !gate.enabled} onClick={() => void applyAll(differing)}>Use Markdown body for all that differ ({differing.length})</button>
     </div> : null}
-    {differing.map(section => <article aria-label={`Import ${section.libraryId}`} key={section.libraryId} className="mt-4 min-w-0 border-t border-line pt-3">
+    {shown.map(section => <article aria-label={`Import ${section.libraryId}`} key={section.libraryId} className="mt-4 min-w-0 border-t border-line pt-3">
       <h3 className="font-semibold break-words">{titleOf(section)}</h3>
       <p className="font-mono text-xs text-ink-soft break-all">{section.libraryId}</p>
-      <p className="text-sm">Bodies differ; choose a direction</p>
+      <p className="text-sm">{results[section.libraryId]?.ok ? 'Handled.' : 'Bodies differ; choose a direction'}</p>
       {results[section.libraryId] ? <p className={`mt-1 text-sm font-semibold ${results[section.libraryId]!.ok ? 'text-green' : 'text-attention'}`} data-testid="import-section-result">{results[section.libraryId]!.text}</p> : null}
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
         <div className="min-w-0"><p>Database body</p><pre className="copy whitespace-pre-wrap break-words">{section.databaseBody}</pre></div>

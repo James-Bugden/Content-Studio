@@ -61,6 +61,10 @@ it('"all that differ" uses the guarded per-section write for each differing sect
   expect(results).toEqual(['Imported.', expect.stringContaining('Changed since the preview, so nothing was written'), 'Imported.']);
   expect(within(screen.getByRole('article', { name: 'Import SYN-C' })).getByTestId('import-section-result').textContent).toContain('Changed since the preview');
   expect(router.refresh).toHaveBeenCalledTimes(1);
+  // Imported sections stop counting as differing; only the stale one is left.
+  expect(screen.getByRole('button', { name: 'Use Markdown body for all that differ (1)' })).toBeTruthy();
+  expect(screen.getByTestId('import-match-count').textContent).toContain('1 section differs.');
+  expect(within(screen.getByRole('article', { name: 'Import SYN-A' })).getByText('Handled.')).toBeTruthy();
 });
 
 it('a single section button still writes one section and nothing else', async () => {

@@ -73,10 +73,7 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
       <div className="mt-4 flex flex-col gap-6">
         <StatusBanner kind="capability"><CapabilityBanner capabilities={report.capabilities} /></StatusBanner>
         {/* CS-098: the import is the first block of its own section, linked from Posts. */}
-        {importTitles ? <section aria-labelledby="import-h" className="flex flex-col gap-3">
-          <h2 id="import-h" className="text-lg font-semibold">Import</h2>
-          <MarkdownImport titles={importTitles} />
-        </section> : null}
+        {importTitles ? <MarkdownImport titles={importTitles} /> : null}
         {report.alerts.length > 0 ? (
           <section aria-labelledby="alerts-h">
             <h2 id="alerts-h" className="text-lg font-semibold">

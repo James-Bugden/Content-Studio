@@ -177,7 +177,7 @@ export type SlotStatus = { glyph: string; label: string; look: SlotLook };
 
 /** The one set of words for where a post is, used on Calendar and Next up. */
 export const STATUS_WORDS = { scheduled: 'Scheduled', draft: 'Not scheduled', notSent: 'Not in Typefully' } as const;
-export const STATUS_LEGEND = 'Scheduled: set to publish in Typefully. Not scheduled: in Typefully, still needs a time there. Not in Typefully: approved, not sent.';
+export const STATUS_LEGEND = 'Scheduled: set to publish in Typefully. Not scheduled: in Typefully, not set to publish yet. Not in Typefully: approved, not sent.';
 
 /** Status in words with a glyph, so it never depends on colour (UX-07). */
 export function slotStatus(s: SlotSummary): SlotStatus {
