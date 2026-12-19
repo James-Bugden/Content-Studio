@@ -23,13 +23,13 @@ export const DEFAULT_AI_MODEL = 'claude-opus-5';
  */
 const EFFORT: Record<AiTaskName, 'low' | 'medium' | 'high'> = {
   image_check: 'medium', ascii_sketch: 'medium', image_render: 'medium', image_need: 'medium', bank_image_tags: 'medium',
-  english_qa: 'medium', hooks: 'medium', zh_tw: 'medium', zh_qa: 'medium',
+  english_qa: 'medium', hooks: 'medium', zh_tw: 'medium', zh_qa: 'medium', add_posts: 'medium',
 };
 export function effortFor(task: AiTaskName): 'low' | 'medium' | 'high' { return EFFORT[task]; }
 
 /** The one SDK surface this adapter uses, so tests can inject a fake. */
 export type MessagesApi = {
-  create(body: MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal }): PromiseLike<BetaMessage>;
+  create(body: MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal; timeout?: number }): PromiseLike<BetaMessage>;
 };
 
 export function mapProviderError(error: unknown): ErrorCode | 'cancelled' {
@@ -84,7 +84,7 @@ export class AnthropicAiGateway implements AiGateway {
             system: req.system,
             messages: req.messages,
           },
-          signal ? { signal } : undefined,
+          signal || task.timeoutMs ? { ...(signal ? { signal } : {}), ...(task.timeoutMs ? { timeout: task.timeoutMs } : {}) } : undefined,
         );
       } catch (error) {
         const mapped = mapProviderError(error);

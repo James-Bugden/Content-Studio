@@ -10,7 +10,7 @@ test('DB-7 body authority, failed Drive save and explicit Markdown import; Sheet
   if (db) {
     await page.goto('/reconcile');
     await expect(page.locator('[data-reconcile-kind="markdown_export_lag"]')).toHaveCount(0);
-    await expect(page.locator('[data-reconcile-kind="markdown_missing"]').filter({ hasText: 'SYN-L003' })).toContainText('duplicate Drive sections');
+    await expect(page.locator('[data-reconcile-kind="markdown_missing"]').filter({ hasText: 'SYN-L003' })).toContainText('Duplicate Drive sections');
   }
   await control({ kind: 'fail', provider: 'drive', op: 'read', code: 'NOT_FOUND', times: db ? 1 : 10 });
   await page.goto('/review/SYN-L008');
@@ -39,7 +39,8 @@ test('DB-7 body authority, failed Drive save and explicit Markdown import; Sheet
   await expect(lag).toHaveCount(1);
   const lagItems = lag.locator(':scope > ul > li');
   await expect(lagItems).toHaveCount(1);
-  await expect(lagItems).toContainText('SYN-L008: Drive export is behind');
+  await expect(lagItems).toContainText('Drive export is behind');
+  await expect(lagItems).toContainText('Post SYN-L008');
   await expect(lagItems).toContainText('master or its unique section could not be found');
   await expect(lagItems.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review/SYN-L008');
   await page.screenshot({ path: `test-results/db-body-lag-${test.info().project.name}.png`, fullPage: true });

@@ -1,6 +1,6 @@
 import 'server-only';
 import type { MarkdownExport } from '@/application/markdown-export';
-import type { SlotCreate, SlotCreateResult, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
+import type { ContentBatchWrite, SlotCreate, SlotCreateResult, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
 import { z } from 'zod';
 import { AppError, isAppError } from '@/domain/errors';
 import { LIBRARY_HEADERS, SCHEDULE_HEADERS } from '@/domain/sheet-schema';
@@ -122,6 +122,9 @@ export class SupabaseContentDb implements ContentDb {
   applyPatch(w: ContentWrite) { return this.rpc('apply_patch', { p_operation_id: w.operationId, p_patch_hash: w.patchHash, p_actor_hash: w.actorHash,
     p_target_kind: w.kind, p_target_id: w.id, p_expected_version: w.expectedVersion, p_patch: w.data }); }
   insertQueueIdea(w: ContentWrite) { return this.rpc('insert_queue_idea', { p_operation_id: w.operationId, p_patch_hash: w.patchHash, p_actor_hash: w.actorHash, p_library_id: w.id, p_row: w.data }); }
+  insertLibraryPosts(b: ContentBatchWrite) {
+    return this.rpc('insert_library_posts', { p_operation_id: b.operationId, p_batch_hash: b.batchHash, p_actor_hash: b.actorHash, p_source: b.source, p_rows: b.rows });
+  }
   /** Coordinator-only no-link recovery; SQL fixes the writable fields and CAS. */
   restoreMarkdownLink(w: Omit<ContentWrite, 'kind' | 'data'> & { url: string }) {
     return this.rpc('restore_markdown_link', { p_operation_id: w.operationId, p_patch_hash: w.patchHash, p_actor_hash: w.actorHash,
@@ -161,6 +164,8 @@ export class SupabaseContentDb implements ContentDb {
 
 const writeResultSchema = z.object({ ok: z.boolean(), code: z.enum(['CONFLICT', 'STALE_READ', 'NOT_FOUND']).nullable(),
   steps: z.array(z.object({ state: z.enum(['applied', 'already_applied', 'stale', 'not_found', 'conflict']), reason: z.string().optional() })).length(1),
-  revision: z.union([z.number().int().positive().refine(Number.isSafeInteger), z.string().regex(/^[1-9]\d*$/)]).nullable(), replayed: z.boolean().optional() });
+  revision: z.union([z.number().int().positive().refine(Number.isSafeInteger), z.string().regex(/^[1-9]\d*$/)]).nullable(), replayed: z.boolean().optional(),
+  ids: z.array(z.string().min(1).max(64)).max(40).optional() });
+
 const slotResultSchema = z.object({ ok: z.boolean(), created: z.number().int().min(0).optional(), replayed: z.boolean().optional() })
   .refine(r => !r.ok || r.created !== undefined);

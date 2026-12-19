@@ -563,5 +563,45 @@
   "issue": 253,
   "cs": "CS-095",
   "text": "the dropdown is a native labelled control, keyboard and screen-reader usable, axe clean."
+ },
+ "ADD-1": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "full flow in fake-data mode with the fake AI provider: paste, split, untick one, confirm, land on the source with the new posts (Playwright at 1440 and 375). The configured Playwright projects are 375 and 1280; 1440 is covered by screenshots from fake-data mode."
+ },
+ "ADD-2": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "nothing is written before confirm; a repeat confirm with the same key creates nothing new; non-owner and cross-site requests are rejected."
+ },
+ "ADD-3": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "created posts have valid shapes: they open in the post panel, export to Markdown and appear in the backup like existing posts (tests)."
+ },
+ "ADD-4": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "monthly cap reached, model refusal, invalid output, AI failure, empty and over-limit notes each show a clear state and save nothing."
+ },
+ "ADD-5": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "the AI call is recorded in the usage ledger as add_posts and counted against the monthly cap."
+ },
+ "ADD-6": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "the pasted or uploaded text is not persisted anywhere, including logs, audit entries, ledger and history."
+ },
+ "ADD-7": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "the migrations are additive, idempotent, RLS on, service role only and not applied by the builder; the rest of the app works without them."
+ },
+ "ADD-8": {
+  "issue": 264,
+  "cs": "CS-103",
+  "text": "screenshots at 1440 and 375 from fake-data mode; axe clean; no sideways scroll."
  }
 }

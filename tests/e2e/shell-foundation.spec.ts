@@ -47,6 +47,7 @@ for (const width of [1280, 375, 500, 750, 800, 801]) {
     // CS-097: the top bar carries no dead controls.
     await expect(page.getByRole('button', { name: 'New post' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Notifications' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Add posts' })).toBeVisible();
     await expect(page.getByLabel('Account menu')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

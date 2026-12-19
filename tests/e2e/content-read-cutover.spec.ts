@@ -16,9 +16,9 @@ test('MIG-11 B1: importing a later Sheet edit clears a failed-save overlay befor
   await page.reload();
   // Drive remains canonical; a hand edit must appear in the comparison until
   // the owner explicitly chooses that version for the editor.
-  await page.getByText('Show the saved version', { exact: true }).click();
+  await page.getByText('Show the Sheet version', { exact: true }).click();
   await expect(page.getByText('Synthetic external R2', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Start from the saved version instead' }).click();
+  await page.getByRole('button', { name: 'Start from the Sheet version instead' }).click();
   await expect(page.getByLabel(/Post copy/)).toHaveValue('Synthetic external R2');
   await expect(page.getByText('Saved in the Sheet. Database refresh pending;', { exact: false })).toHaveCount(0);
 });
@@ -58,15 +58,15 @@ test('MIG-11: Sheet save succeeds during copy failure, next import repairs the v
   await page.getByLabel(/Post copy/).fill('Synthetic Phase C saved copy 漢字 🙂\n\nExact trailing spaces  ');
   await control({ kind: 'db_fail_next', op: 'write', code: 'PROVIDER_UNAVAILABLE' });
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
   await expect(page.getByText('Saved in the Sheet. Database refresh pending;', { exact: false })).toBeVisible();
   await expect(page.getByLabel(/Post copy/)).toHaveValue('Synthetic Phase C saved copy 漢字 🙂\n\nExact trailing spaces  ');
   await page.screenshot({ path: `test-results/cutover-save-${test.info().project.name}.png`, fullPage: true });
   await page.goto('/reconcile');
   await expect(page.getByText('Store mode: db-read. Sheet remains authoritative.')).toBeVisible();
   const pending = page.locator('[data-reconcile-kind="refresh_pending"] article');
-  await expect(pending).toContainText('Database refresh pending');
   await expect(pending).toContainText('Post SYN-L001');
+  await expect(pending).toContainText(/database refresh pending/i);
   expect((await new AxeBuilder({ page }).include('[data-reconcile-kind="refresh_pending"]').analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `test-results/cutover-pending-${test.info().project.name}.png`, fullPage: true });

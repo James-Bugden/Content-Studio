@@ -69,9 +69,12 @@ for (const [path, tab] of [
 }
 
 test('Fix issues keeps unreadable sources distinct from everything agreeing', async ({ page }) => {
+  // Start from clean fakes: an earlier spec in the same server can leave an injected fault behind.
+  expect((await page.request.post('/api/test-control', { data: { kind: 'reset' } })).ok()).toBe(true);
   expect((await page.request.post('/api/test-control', { data: { kind: 'fail', provider: 'sheet', op: 'read', tab: 'Content Library', code: 'PROVIDER_UNAVAILABLE', times: 2 } })).ok()).toBe(true);
   await page.goto('/reconcile');
-  await expect(page.locator('[data-state="provider_error"]')).toContainText('Some sources could not be read');
+  // Other sections may also report their own provider error (leftover fakes from earlier specs); this one must be present.
+  await expect(page.locator('[data-state="provider_error"]').filter({ hasText: 'Some sources could not be read' })).toHaveCount(1);
   await expect(page.getByText('Everything agrees', { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
