@@ -178,3 +178,20 @@ it('CS-059j: two failing fallback slots name the last failed slot rather than th
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/preview?')).map(([url]) => new URL(String(url), 'http://localhost').searchParams.get('contentId'))).toEqual(options.map(slot => slot.contentId));
   expect(screen.queryByText('Thu 1 Oct \u00b7 21:00: This slot cannot be used.')).toBeNull();
 });
+
+// #258 item 3: after the slot is written the Next band and the done message both reflect it at once.
+it('keeps the done message and moves the Next band on after the slot is written', async () => {
+  let written = false;
+  const after = { ...data, summary: { ...data.summary, scheduledAs: [slots[0]!.contentId], step: { kind: 'send_to_typefully', action: 'Send to Typefully', why: 'Scheduled, not in Typefully yet.', urgency: 'soon' } } };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes('/api/panel/')) return response({ ok: true, data: written ? after : data });
+    if (init?.method === 'POST') { written = true; return response({ ok: true, replayed: false, contentId: slots[0]!.contentId }); }
+    return response(preview(slots[0]!.contentId));
+  });
+  render(<PostPanel libraryId="SYN-L005" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00' }));
+  await screen.findByText(/Scheduled for Thu 1 Oct, 21:00/);
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' }).textContent).toMatch(/Send to Typefully/));
+  expect(screen.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Schedule for/ })).toBeNull();
+});

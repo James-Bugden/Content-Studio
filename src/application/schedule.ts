@@ -199,7 +199,7 @@ export async function promote(repo: ContentRepository, actor: Actor, input: Prom
   const { library, schedule, settings } = await readAll(repo);
   const record = library.find((r) => r.value.libraryId === input.libraryId);
   const rows = schedule.filter((r) => r.value.contentId === input.contentId);
-  if (!record) return done({ ok: false, code: 'NOT_FOUND', problems: ['Only Content Library items can be promoted.'] });
+  if (!record) return done({ ok: false, code: 'NOT_FOUND', problems: ['Only posts can be scheduled this way.'] });
   if (rows.length !== 1) return done({ ok: false, code: rows.length === 0 ? 'NOT_FOUND' : 'CONFLICT', problems: ['The slot row is missing or its Content ID is duplicated.'] });
   const row = rows[0]!;
 

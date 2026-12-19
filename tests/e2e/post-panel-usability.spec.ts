@@ -131,13 +131,16 @@ test('UX-PANEL-4: shortcuts work straight after Save and straight after Approve'
   await page.keyboard.press('j');
   await expect(page).not.toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   const second = new URL(page.url()).searchParams.get('post')!;
-  await page.keyboard.press('k');
+  // The next post starts with the cursor in its copy (#258 item 1), so go back with Alt+Up, which works while typing.
+  await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   // Approve with the shortcut from inside the text, then keep going with the keyboard.
   await dialog(page).getByLabel(/Post copy/).click();
   await page.keyboard.press('Control+Shift+Enter');
   await expect(dialog(page).getByText('Approved and queued for scheduling.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true);
+  // The editor reloads after approve; J only moves on once the cursor has left the copy.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('TEXTAREA');
   await page.keyboard.press('j');
   await expect(page).toHaveURL(new RegExp(`post=${second}`));
 });
@@ -266,4 +269,15 @@ test('Check with AI records the image decision and Approve at the top then works
   await expect(panel.locator('[data-image-verdict]').first()).toBeVisible();
   await panel.getByRole('button', { name: 'Approve and queue' }).click();
   await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
+});
+
+test('#258 item 1: the cursor starts in the post copy when a post opens and when J/K moves to another', async ({ page }) => {
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const copy = () => dialog(page).getByLabel(/Post copy/);
+  await expect(copy()).toBeFocused();
+  // Leave the copy so J works, then move on: the next post also starts in its copy.
+  await dialog(page).getByRole('heading').first().click();
+  await page.keyboard.press('j');
+  await expect(page).not.toHaveURL(new RegExp(`post=${REVIEW_POST}`));
+  await expect(copy()).toBeFocused();
 });

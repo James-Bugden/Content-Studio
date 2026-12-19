@@ -29,7 +29,7 @@ type Outcome =
   | { ok: false; code: string; message?: string; blockers?: Gate[]; current?: Card };
 
 const DONE: Record<Action, string> = {
-  approve: 'Approved. The Sheet now holds this approval.',
+  approve: 'Approved. Content Studio now holds this approval.',
   approve_and_queue: 'Approved and queued for scheduling.',
   queue: 'Queued for scheduling.',
   unqueue: 'Removed from the scheduling queue.',
@@ -96,7 +96,7 @@ export function ReviewCard({ initial, canEdit }: { initial: Card; canEdit: boole
     if (body.code === 'STALE_READ' && body.current) {
       setPendingOp(null);
       setConflict({ seen: card, current: body.current });
-      setResult({ tone: 'warning', text: 'This item changed in the Sheet after you loaded it. Nothing was written.' });
+      setResult({ tone: 'warning', text: 'This item changed after you loaded it. Nothing was written.' });
       return;
     }
     if (body.code === 'GATE_BLOCKED') {
@@ -252,7 +252,7 @@ export function ReviewCard({ initial, canEdit }: { initial: Card; canEdit: boole
           open
           onClose={() => setConflict(null)}
           title="This item changed after you opened it"
-          description="Nothing was written. Compare what you saw with what the Sheet holds now, then review the latest version."
+          description="Nothing was written. Compare what you saw with what is saved now, then review the latest version."
           current={`${conflict.current.hook}\n\n${conflict.current.preview}`}
           proposed={`${conflict.seen.hook}\n\n${conflict.seen.preview}`}
           actions={[

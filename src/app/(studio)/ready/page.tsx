@@ -45,9 +45,9 @@ export default async function ReadyPage() {
         {queue.orphans.length > 0 ? (
           <StateView
             kind="conflict"
-            title="The Ready Queue view lists rows missing from Content Library"
+            title="The Ready Queue view lists posts missing from the library"
             detail={`Ignored until they match a Library row: ${queue.orphans.join(', ')}.`}
-            nextStep="Check the Ready Queue formula in the Sheet."
+            nextStep="Check the Ready list setup."
           />
         ) : null}
         {queue.items.length === 0 ? (
@@ -102,7 +102,7 @@ function ReadyCard({ item, canEdit }: { item: ReadyItem; canEdit: boolean }) {
       <p className="copy mt-2 font-semibold">{item.hook}</p>
       <p className="copy mt-1 line-clamp-3 text-sm text-ink-soft">{item.preview}</p>
       {item.viewDrift ? (
-        <p className="mt-2 text-sm text-ink-soft">The Ready Queue tab shows different values from Content Library; the Library row is used.</p>
+        <p className="mt-2 text-sm text-ink-soft">The Ready list shows different values from the post; the post is used.</p>
       ) : null}
       {item.group === 'scheduled' ? (
         <p className="mt-2 text-sm">

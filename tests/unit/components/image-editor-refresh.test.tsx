@@ -29,3 +29,25 @@ it('keeps an unsaved draft when an image mutation completes while the owner is t
   expect(fetcher).not.toHaveBeenCalled();
   expect((copy as HTMLTextAreaElement).value).toBe('My unsaved writing.');
 });
+
+// UX-FLOW-2 (#258 item 2): the AI check records an image decision; the open panel's approve button must enable without reopening.
+it('enables approve after the AI check records the image decision, without reopening the post', async () => {
+  const blocker = { code: 'VISUAL_UNDECIDED', severity: 'hard', field: 'Visual Source', message: 'No visual decision yet.', nextAction: 'Choose Text only, Original graphic or a screenshot', human: true } as const;
+  const undecided: EditorModel = { ...model, visual: 'Undecided', gates: { status: 'blocked', blockers: [blocker], warnings: [], next: null } };
+  const decided: EditorModel = { ...model, visual: 'Text only', gates: { status: 'ready', blockers: [], warnings: [], next: null } };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/image-need')) return Response.json({ ok: true, verdict: 'no_image', reason: 'Plain text is enough.', draftHash: 'x', meta: {} });
+    if (url.endsWith('/qa')) return Response.json({ ok: true, proposal: { id: 'q', draftHash: 'x', summary: 'Fine.', findings: [] } });
+    if (url.endsWith('/hooks')) return Response.json({ ok: true, proposal: { alternatives: [] } });
+    if (url.endsWith('/visual')) return Response.json({ ok: true, item: { revision: 'c'.repeat(16) }, replayed: false });
+    if (url.endsWith('/editor')) return Response.json({ ok: true, model: decided });
+    throw new Error(`unexpected ${url}`);
+  }));
+  render(<ToastProvider><EditorWorkspace model={undecided} canEdit reviewActions ns="ai-gates" /></ToastProvider>);
+  const approve = () => screen.getAllByRole('button').find((b) => b.textContent === 'Approve and queue') as HTMLButtonElement | undefined;
+  expect(screen.getByText(/No visual decision yet/)).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Check with AI/ })); });
+  await screen.findByText(/Recorded as Text only/);
+  await waitFor(() => expect(screen.queryByText(/No visual decision yet/)).toBeNull());
+  expect(approve()?.disabled).toBe(false);
+});

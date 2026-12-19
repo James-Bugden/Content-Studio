@@ -114,7 +114,7 @@ test('UX-05: keyboard-only review of a CJK card at 200% zoom, next action in wor
   await approve.focus();
   await expect(approve).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(joint.getByText('Approved. The Sheet now holds this approval.')).toBeVisible();
+  await expect(joint.getByText('Approved. Content Studio now holds this approval.')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

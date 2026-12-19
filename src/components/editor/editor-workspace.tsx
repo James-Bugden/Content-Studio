@@ -39,7 +39,7 @@ export type WorkspaceControl = {
  * conflict behaviour; after a hook choice the whole editor reloads from the
  * authoritative model so the hook and the draft stay in step.
  */
-export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, reviewActions = false, inlineImage = false, onSaved, onSaveFailed, onReviewed, onChanged, controlRef, imageSection }: {
+export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, autoFocus = false, reviewActions = false, inlineImage = false, onSaved, onSaveFailed, onReviewed, onChanged, controlRef, imageSection }: {
   /** The hook, PESTO or another field changed the row, so the panel's own copy of its review state is stale. */
   onChanged?: () => void;
   inlineImage?: boolean;
@@ -47,6 +47,8 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
   /** The image check and sketch options; its check button is placed under More checks. */
   imageSection?: (slot: { checkHost: HTMLElement | null; decisionShown: boolean }) => React.ReactNode;
   model: EditorModel; canEdit: boolean; ns: string; focusMode?: boolean;
+  /** Start with the cursor in the post copy (the Backlog does this through focusMode). */
+  autoFocus?: boolean;
   /** Show Approve / Request changes under the editor (CS-049). Owners only. */
   reviewActions?: boolean;
   /** After a successful review transition; the editor itself reloads its model. */
@@ -133,6 +135,13 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
     requestAnimationFrame(() => aiRef.current?.scrollIntoView({ block: 'start' }));
   }
 
+  /** Gates come from the server; take them whatever the revision, since the caller just changed the row. */
+  async function refreshGates() {
+    const res = await fetch(`/api/library/${encodeURIComponent(model.libraryId)}/editor`, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+    const body = await res?.json().catch(() => null) as { ok: boolean; model?: EditorModel } | null;
+    if (res?.ok && body?.ok && body.model) { const fresh = body.model; setModel((m) => ({ ...m, gates: fresh.gates, reviewStatus: fresh.reviewStatus })); }
+  }
+
   async function refreshSavedMetadata() {
     const res = await fetch(`/api/library/${encodeURIComponent(model.libraryId)}/editor`, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
     const body = await res?.json().catch(() => null) as { ok: boolean; model?: EditorModel } | null;
@@ -190,9 +199,15 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
             assist={<AiAssist libraryId={model.libraryId} text={text} canEdit={canEdit} decided={model.visual.trim() !== '' && model.visual !== 'Undecided'} dirty={snapshot.dirty} revision={snapshot.sheetRevision}
               onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
               onQaResult={(proposal) => { setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 })); if (proposal.findings.length > 0) setMoreOpen(true); }}
-              onDecided={(decision, revision) => { editorHandle.current?.setRevision(revision); setModel((m) => ({ ...m, visual: decision })); onChanged?.(); }}
+              onDecided={(decision, revision) => {
+                editorHandle.current?.setRevision(revision);
+                // The decision clears the visual blocker at once; the server's gates then replace this guess.
+                setModel((m) => { const blockers = m.gates.blockers.filter((g) => g.code !== 'VISUAL_UNDECIDED'); return { ...m, visual: decision, gates: { ...m.gates, blockers, status: blockers.length === 0 && m.gates.status === 'blocked' ? 'ready' : m.gates.status } }; });
+                void refreshGates();
+                onChanged?.();
+              }}
               onRevision={(revision) => { editorHandle.current?.setRevision(revision); onChanged?.(); }} />}
-            model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode}
+            model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode || (autoFocus && editorKey === 0)}
             selection={model.contentProvider === 'db' ? selection : undefined}
             onSelectionChange={setSelection}
             saveAsControl={model.contentProvider === 'db' ? <SaveAs libraryId={model.libraryId} text={text} value={selection} onChange={setSelection} canEdit={canEdit} /> : undefined} />

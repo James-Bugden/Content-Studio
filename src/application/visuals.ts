@@ -115,7 +115,7 @@ export function toVisualView(record: LibraryRecord, library: LibraryRecord[], sc
   else if (!platform || !language) canRender = { ok: false, reason: 'The target platform is not recognised.' };
   else if (briefProblems.length > 0) canRender = { ok: false, reason: 'Complete the brief first: 2 to 4 main ideas and every required field.' };
   else if (renderProblems.length > 0) canRender = { ok: false, reason: 'Fix the layout problems first.' };
-  else if (v.version.trim() !== '' && !version) canRender = { ok: false, reason: 'Visual Version holds an unrecognised value. Fix it in the Sheet first.' };
+  else if (v.version.trim() !== '' && !version) canRender = { ok: false, reason: 'Visual Version holds an unrecognised value. Fix it in Content Studio first.' };
   else if (approval === 'approved') canRender = { ok: false, reason: 'This revision is approved. Edit the brief to make a new one.' };
   else if ((version?.revision ?? 0) >= 999) canRender = { ok: false, reason: 'The revision counter is full.' };
   else canRender = { ok: true, nextVersion: formatVisualVersion({ system: 'SOAR-v1.1', revision: (version?.revision ?? 0) + 1, platform, language }) };
@@ -261,7 +261,7 @@ async function begin(repo: ContentRepository, actor: Actor, input: Base, opts: {
     return { ok: false, code: isAppError(error) ? error.code : 'PROVIDER_UNAVAILABLE' };
   }
   if (opts.checkRevision && loaded.record.revision !== input.expectedRevision) {
-    return { ok: false, code: 'STALE_READ', message: 'This item changed in the Sheet after you opened it. Nothing was written.', current: loaded.view };
+    return { ok: false, code: 'STALE_READ', message: 'This item changed after you opened it. Nothing was written.', current: loaded.view };
   }
   return loaded;
 }
@@ -448,7 +448,7 @@ export async function renderRevision(repo: ContentRepository, drive: DriveGatewa
       steps.push({ step: 'upload asset to Drive', provider: 'drive', status: 'done', revision: created.revision });
     } catch (error) {
       const code = isAppError(error) ? error.code : 'PROVIDER_UNAVAILABLE';
-      return { ok: false, code, message: 'The asset could not be uploaded to Drive. Nothing was written to the Sheet.', steps: [{ step: 'upload asset to Drive', provider: 'drive', status: 'failed', errorCode: code }] };
+      return { ok: false, code, message: 'The asset could not be uploaded to Drive. Nothing was saved.', steps: [{ step: 'upload asset to Drive', provider: 'drive', status: 'failed', errorCode: code }] };
     }
   } else {
     steps.push({ step: 'upload asset to Drive', provider: 'drive', status: 'skipped_already_applied' });
@@ -458,9 +458,9 @@ export async function renderRevision(repo: ContentRepository, drive: DriveGatewa
   if (!record.formulaFields.includes('imageNextAction')) patch.imageNextAction = formatRenderNote(item.visual.brief, version, upload.webLink);
   const out = await write(repo, actor, input, loaded, patch, { note: `Rendered ${version}. Review it, then approve this exact revision.`, steps });
   if (!out.ok && out.code !== 'STALE_READ' && out.code !== 'CONFLICT') {
-    return { ...out, code: 'PARTIAL_FAILURE', message: 'The file was uploaded but the Sheet was not updated. Retry: the same upload is reused.' };
+    return { ...out, code: 'PARTIAL_FAILURE', message: 'The file was uploaded but the post was not updated. Retry: the same upload is reused.' };
   }
-  if (!out.ok) return { ...out, message: 'The file was uploaded but the row changed first, so the Sheet was not updated. Review the latest version and render again.' };
+  if (!out.ok) return { ...out, message: 'The file was uploaded but the row changed first, so the post was not updated. Review the latest version and render again.' };
   return out;
 }
 
@@ -478,7 +478,7 @@ export async function approveRevision(
     return { ok: false, code: 'STALE_READ', message: 'This is no longer the current revision. Nothing was approved; review the current one.', current: view };
   }
   if (record.formulaFields.includes('imageNextAction')) {
-    return blocked('Image Next Action holds a formula, so the approval stamp cannot be written. Nothing was approved. Replace the formula with plain text in the Sheet, then approve.', { current: view });
+    return blocked('Image Next Action holds a formula, so the approval stamp cannot be written. Nothing was approved. Replace the formula with plain text, then approve.', { current: view });
   }
   if (view.approval === 'approved') return { ok: true, replayed: true, item: view, note: `Already approved: ${v.version || view.decisionLabel}.` };
   if (!view.reviewable.ok) return blocked(view.reviewable.reason, { current: view, blockers: view.gates.filter((g) => g.code !== 'VISUAL_NOT_APPROVED') });
