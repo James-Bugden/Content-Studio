@@ -6,6 +6,7 @@ import type { EditorModel } from '@/domain/views';
 import { newOperationId, postJson } from '@/lib/client/api';
 import { clearRecovery, readRecovery, writeRecovery, type RecoveryEntry } from '@/lib/client/recovery';
 import { buttonClass } from '../button-styles';
+import { storeName } from './store-name';
 import { ConflictDialog } from '../conflict-dialog';
 import { FormatToolbar } from './format-toolbar';
 import { InlineResult } from '../inline-result';
@@ -92,7 +93,14 @@ export type PostEditorProps = {
   onHookSaved?: (hook: string) => void;
 };
 
+/** Outcome of a save asked for by another control (approve): the revision to carry on from, or why nothing was saved. */
+export type SaveOutcome = { ok: true; revision: string } | { ok: false; message: string };
+
 export type PostEditorHandle = {
+  /** The same guarded save as the Save draft button; a conflict or error stops it and shows the usual state. */
+  save: () => Promise<SaveOutcome>;
+  /** The revision the next write is checked against. */
+  currentRevision: () => string;
   /** Carry on from a newer row revision after a write elsewhere (the image decision). */
   setRevision: (revision: string) => void;
   /** Replace the whole text as one undoable step. */
@@ -108,7 +116,7 @@ const serverHydrated = () => false;
 export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapshot, onSaved, onSaveFailed, autoFocus = false, selection, saveAsControl, onSelectionChange, externalRevision, assist, handleRef, onPendingHookChange, onHookSaved }: PostEditorProps) {
   // SSR copy is readable immediately, but input must wait until React owns the
   // textarea. Otherwise hydration can reset a selection during a fill/keystroke.
-  const contentStore = model.contentProvider === 'db' ? 'database' : 'Sheet';
+  const contentStore = model.contentProvider === 'db' ? 'database' as const : 'Content Studio' as const;
   const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
   const textId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -205,7 +213,21 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
     caret.restoreScroll();
   }, [applyTick, text]);
 
+  const savedRevisionRef = useRef('');
+  const hookFailedRef = useRef(false);
+  const savingRef = useRef(false);
   useImperativeHandle(handleRef, () => ({
+    save: async (): Promise<SaveOutcome> => {
+      if (!markdownOk) return { ok: false, message: 'The draft cannot be saved right now, so it was not approved.' };
+      if (invalidSelection) return { ok: false, message: 'Fix the platform choice first, then approve.' };
+      if (savingRef.current || status.kind === 'saving') return { ok: false, message: 'Still saving. Try again in a moment.' };
+      if (!dirty) return { ok: true, revision: sheetRevision };
+      hookFailedRef.current = false;
+      const ok = await save();
+      if (ok && hookFailedRef.current) return { ok: false, message: 'The draft was saved, but the hook was not, so it was not approved. Choose the hook again.' };
+      return ok ? { ok: true, revision: savedRevisionRef.current } : { ok: false, message: 'Your draft was not saved, so it was not approved. Nothing was changed.' };
+    },
+    currentRevision: () => sheetRevision,
     setRevision: (revision: string) => setSheetRevision(revision),
     replaceText: (next: string) => edit(next),
     applyHook: (hook: string) => edit(placeHookInText(textRef.current, hook, hookRef.current ?? savedHook).text, { hook: hook.trim(), focus: true }),
@@ -251,10 +273,14 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
     onSaved?.();
   }, [status, onSaved]);
 
-  async function save() {
-    if (!markdownOk) return;
-    const ok = await attemptSave();
-    if (!ok) onSaveFailed?.();
+  async function save(): Promise<boolean> {
+    if (!markdownOk || savingRef.current) return false;
+    savingRef.current = true;
+    try {
+      const ok = await attemptSave();
+      if (!ok) onSaveFailed?.();
+      return ok;
+    } finally { savingRef.current = false; }
   }
 
   /** Runs one save and reports whether it completed; every outcome also sets `status`. */
@@ -301,6 +327,7 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
         onHookSaved?.(hookToSave);
       }
       body.value.record.revision = savedRevision;
+      savedRevisionRef.current = savedRevision;
       setBase(text);
       setSavedSelection(selectionKey);
       if (selection) setVersionsSaved(true);
@@ -310,6 +337,7 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
       setMismatch(false);
       notifySaved.current = true;
       if (hookFailed) {
+        hookFailedRef.current = true;
         setStatus({ kind: 'error', code: 'PARTIAL_FAILURE', message: 'The draft was saved, but the hook was not. Choose the hook again.' });
         notifySaved.current = false;
         return true;
@@ -481,7 +509,7 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
       </p>
 
       {status.kind === 'saved' ? (
-        <InlineResult tone="success">{model.contentProvider === 'db' ? (status.replayed ? 'Already saved in the database.' : 'Saved in the database. Drive export is queued.') : status.replayed ? `Already saved: the Markdown and the ${contentStore} both hold this text.` : `Saved to the master Markdown and mirrored to the ${contentStore}.`}</InlineResult>
+        <InlineResult tone="success">{model.contentProvider === 'db' ? (status.replayed ? 'Already saved in the database.' : 'Saved in the database. Drive export is queued.') : status.replayed ? `Already saved: the Markdown and ${storeName(contentStore)} both hold this text.` : `Saved to the master Markdown and ${contentStore === 'database' ? 'mirrored to the database' : 'Content Studio'}.`}</InlineResult>
       ) : null}
       {(status.kind === 'saved' && status.refreshPending || model.refreshPending) ? <InlineResult tone="warning">Saved in the Sheet. Database refresh pending; your saved text is shown here. Check Fix issues for copy refusals or import lag.</InlineResult> : null}
       {status.kind === 'error' ? <InlineResult tone="error">{status.message}</InlineResult> : null}
@@ -494,7 +522,7 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
           <button id={`save-draft-${model.libraryId}`} type="button" data-shortcut="save-draft" aria-keyshortcuts="Control+S Meta+S" className={buttonClass('primary')} disabled={!markdownOk || Boolean(invalidSelection) || (!dirty && !mismatch && !(selection && !versionsSaved)) || status.kind === 'saving'} onClick={() => void save()}>
-            {status.kind === 'saving' ? 'Saving…' : !dirty && mismatch ? `Make the ${contentStore} match the Markdown` : 'Save draft'}
+            {status.kind === 'saving' ? 'Saving…' : !dirty && mismatch ? `Make ${storeName(contentStore)} match the Markdown` : 'Save draft'}
           </button>
           <button type="button" className={buttonClass()} disabled={!dirty || status.kind === 'saving'} onClick={() => { edit(base, { hook: null }); clearRecovery(ns, model.libraryId); if (savedSelection) onSelectionChange?.(JSON.parse(savedSelection) as SaveSelection); }}>
             Undo changes

@@ -24,7 +24,8 @@ it('allows Request changes despite unsaved edits and gates, and uses the saved r
   render(<ReviewActions libraryId="SYN-L001" reviewStatus="Pending" blockers={[blocker]} sheetRevision="saved-revision" dirty onDone={onDone} />);
   expect((screen.getByRole('button', { name: 'Approve only' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('link', { name: 'Choose an image' }).getAttribute('href')).toBe('#panel-image');
-  expect(screen.getByRole('button', { name: 'Save before approving' })).toBeTruthy();
+  // CS-096: approving saves first, so there is no separate "Save before approving" step any more.
+  expect(screen.queryByRole('button', { name: 'Save before approving' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
   await waitFor(() => expect(onDone).toHaveBeenCalledWith({ revision: 'new-revision' }, 'Changes requested.'));
   expect(JSON.parse(fetcher.mock.calls[0]![1]!.body as string)).toMatchObject({ action: 'request_changes', expectedRevision: 'saved-revision' });
@@ -55,4 +56,52 @@ it('shows the image judgement, reason, brief, status and guarded actions inline'
   fireEvent.click(screen.getByRole('button', { name: 'Mark no image' }));
   await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
   expect(JSON.parse(fetcher.mock.calls[0]![1]!.body as string)).toMatchObject({ action: 'decide', decision: 'text_only', expectedRevision: visual.revision });
+});
+
+it('CS-096: Approve with unsaved edits saves first through the guarded save, then approves on the saved revision', async () => {
+  const order: string[] = [];
+  const saveFirst = vi.fn(async () => { order.push('save'); return { ok: true as const, revision: 'rev-after-save' }; });
+  const fetcher = vi.fn<typeof fetch>(async () => { order.push('approve'); return Response.json({ ok: true, card: { revision: 'rev-approved' } }); });
+  vi.stubGlobal('fetch', fetcher);
+  const onDone = vi.fn();
+  render(<ReviewActions variant="band" libraryId="SYN-L001" reviewStatus="Pending" blockers={[]} sheetRevision="rev-before" dirty saveFirst={saveFirst} onDone={onDone} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Approve and queue' }));
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+  expect(order).toEqual(['save', 'approve']);
+  expect(JSON.parse(fetcher.mock.calls[0]![1]!.body as string)).toMatchObject({ action: 'approve_and_queue', expectedRevision: 'rev-after-save' });
+});
+
+it('CS-096: a save that stops (conflict or error) stops the approval and nothing is sent', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+  vi.stubGlobal('fetch', fetcher);
+  const onDone = vi.fn();
+  const saveFirst = vi.fn(async () => ({ ok: false as const, message: 'Your draft was not saved, so it was not approved. Nothing was changed.' }));
+  render(<ReviewActions variant="band" libraryId="SYN-L001" reviewStatus="Pending" blockers={[]} sheetRevision="rev-before" dirty saveFirst={saveFirst} onDone={onDone} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Approve only' }));
+  expect(await screen.findByText(/was not saved, so it was not approved/)).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(onDone).not.toHaveBeenCalled();
+});
+
+it('CS-096: a double click sends one approval', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const fetcher = vi.fn<typeof fetch>(async () => { await gate; return Response.json({ ok: true, card: { revision: 'r2' } }); });
+  vi.stubGlobal('fetch', fetcher);
+  const onDone = vi.fn();
+  render(<ReviewActions variant="band" libraryId="SYN-L001" reviewStatus="Pending" blockers={[]} sheetRevision="r1" dirty={false} onDone={onDone} />);
+  const button = screen.getByRole('button', { name: 'Approve and queue' });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  release();
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
+it('CS-096: the three review buttons are at least 44px tall and Approve is the confirmed (green) action', () => {
+  render(<ReviewActions variant="band" libraryId="SYN-L001" reviewStatus="Pending" blockers={[]} sheetRevision="r1" dirty={false} onDone={vi.fn()} />);
+  for (const name of ['Approve and queue', 'Approve only', 'Request changes']) {
+    expect(screen.getByRole('button', { name }).className).toMatch(/min-h-11/);
+  }
+  expect(screen.getByRole('button', { name: 'Approve and queue' }).getAttribute('data-shortcut')).toBe('approve-and-queue');
 });

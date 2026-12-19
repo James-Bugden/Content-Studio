@@ -18,14 +18,14 @@ test('panel compacts copy, requests changes without losing edits, saves and appr
   const compact = 'Synthetic hook.\n\nFirst sentence. Second sentence. Third sentence.\n\nFourth sentence.';
   await expect(copy).toHaveValue(compact);
   await expect(panel.getByText('4 fewer line breaks')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Approve only', exact: true })).toBeDisabled();
+  // CS-096: unsaved edits no longer block approving; approving saves them first.
+  await expect(panel.getByRole('button', { name: 'Approve only', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Request changes', exact: true }).click();
   await expect(panel.getByRole('status').filter({ hasText: 'Changes requested.' })).toBeVisible();
   await expect(copy).toHaveValue(compact);
-  await panel.getByRole('button', { name: 'Save before approving', exact: true }).click();
-  await expect(panel.getByText(/Saved in the database|Saved to the master Markdown/)).toBeVisible();
-  await expect(copy).toHaveValue(compact);
+  await expect(panel.getByRole('button', { name: 'Save before approving', exact: true })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Approve only', exact: true }).click();
+  await expect(copy).toHaveValue(compact);
   await expect(panel.getByRole('status').filter({ hasText: 'Approved.' })).toBeVisible();
   const saved = (await (await page.request.get('/api/library/SYN-L008/editor')).json()).model;
   expect(saved.sheet.draft).toBe(compact);
@@ -62,10 +62,9 @@ test('approval blocker links lead to editable QA decisions', async ({ page }) =>
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('button', { name: 'Approve only', exact: true })).toBeDisabled();
   await expect(panel.getByRole('button', { name: 'Request changes', exact: true })).toBeEnabled();
-  await panel.getByRole('button', { name: 'AI', exact: true }).click();
   const link = panel.getByRole('link', { name: 'Decide whether this duplicates earlier content', exact: true });
   await link.click();
-  const duplicate = panel.getByRole('combobox', { name: 'Duplicate QA', exact: true });
+  const duplicate = panel.getByRole('combobox', { name: 'Duplicate check', exact: true });
   await expect(duplicate).toBeVisible();
   await duplicate.selectOption('PASS');
   await expect(duplicate).toHaveValue('PASS');

@@ -30,13 +30,24 @@ test('Backlog filters, sort, direction and page survive a reload and Back', asyn
   await expect(page.getByRole('button', { name: /Order: descending/ })).toBeVisible();
 });
 
-test('Ctrl+Shift+Enter does nothing while Approve and queue is disabled (unsaved copy)', async ({ page }) => {
+test('CS-096: Ctrl+Shift+Enter with unsaved copy saves it first, then approves and queues', async ({ page }) => {
   await page.goto('/backlog?post=SYN-L001');
   const panel = page.getByRole('dialog');
   const box = panel.getByLabel(/Post copy/);
   await box.fill('Unsaved synthetic change');
-  const approve = panel.getByRole('button', { name: 'Approve and queue' });
-  await expect(approve).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Approve and queue' })).toBeEnabled();
+  await box.press('Control+Shift+Enter');
+  await expect(panel.getByText(/Approved and queued/).first()).toBeVisible();
+  const saved = (await (await page.request.get('/api/library/SYN-L001/editor')).json()) as { model: { markdown: { body: string } } };
+  expect(saved.model.markdown.body).toBe('Unsaved synthetic change');
+});
+
+test('Ctrl+Shift+Enter does nothing while Approve and queue is disabled (blocked post)', async ({ page }) => {
+  await page.goto('/backlog?post=SYN-L003');
+  const panel = page.getByRole('dialog');
+  const box = panel.getByLabel(/Post copy/);
+  await box.fill('Unsaved synthetic change');
+  await expect(panel.getByRole('button', { name: 'Approve and queue' })).toBeDisabled();
   await box.press('Control+Shift+Enter');
   await expect(panel.getByText(/Approved and queued/)).toHaveCount(0);
 });

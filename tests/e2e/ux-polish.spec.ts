@@ -23,14 +23,15 @@ test('CS-059c: scheduling previews the earliest open slot before the explicit co
   });
   await page.goto('/review?post=SYN-L005');
   const panel = page.getByRole('dialog');
-  await expect(panel.getByRole('list', { name: 'Cells to write' })).toBeVisible();
-  const confirm = panel.getByRole('button', { name: 'Confirm and write to Thu 1 Oct \u00b7 21:00', exact: true });
+  await expect(panel.locator('[data-schedule-summary]')).toContainText('Thu 1 Oct \u00b7 21:00 \u00b7 LinkedIn');
+  await expect(panel.getByRole('list', { name: 'Cells to write' })).toHaveCount(0);
+  const confirm = panel.getByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00', exact: true });
   await expect(confirm).toBeVisible();
   expect(writes).toBe(0);
   expect(previewReads).toBe(0);
   await checkAndCapture(page, info, 'schedule-preview');
   await confirm.click();
-  await expect(panel.getByText(/Scheduled into 2026-10-01-MAIN-LI/)).toBeVisible();
+  await expect(panel.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeVisible();
   expect(writes).toBe(1);
 });
 
@@ -39,22 +40,22 @@ test('CS-059c: at 21:30 Taipei a blank-time elapsed slot is absent, and exhauste
   expect((await page.request.post('/api/test-control', { data: { kind: 'schedule_edit', contentId: '2026-10-01-MAIN-LI', header: 'Publish Time (Taipei)', value: '' } })).status()).toBe(200);
   await page.goto('/review?post=SYN-L005');
   const panel = page.getByRole('dialog');
-  await expect(panel.getByRole('button', { name: 'Confirm and write to Sat 3 Oct · 21:00', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Schedule for Sat 3 Oct · 21:00', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: /Thu 1 Oct/ })).toHaveCount(0);
   await checkAndCapture(page, info, 'past-slot');
   expect((await page.request.post('/api/test-control', { data: { kind: 'clock', today: '2026-10-03', time: '21:30' } })).status()).toBe(200);
   await page.reload();
   await expect(panel.getByText('No open LinkedIn slots in the next three weeks.')).toBeVisible();
-  await expect(panel.getByRole('button', { name: /Confirm and write/ })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Schedule for/ })).toHaveCount(0);
   await page.goto('/ready/SYN-L005/promote?slot=2026-10-01-MAIN-LI');
   await expect(page.getByText('No available slot rows in the next three weeks. Add slot rows in the Sheet first.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Confirm and write/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Schedule for/ })).toHaveCount(0);
 });
 
 test('CS-059c: a full-page slot outside the options falls back with an explanation', async ({ page }, info) => {
   await page.goto('/ready/SYN-L005/promote?slot=2026-12-01-MAIN-LI');
   await expect(page.getByText('Tue 1 Dec \u00b7 LinkedIn \u00b7 Main: This slot cannot be used. Choose another slot.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Confirm and write to Thu 1 Oct · 21:00', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Schedule for Thu 1 Oct · 21:00', exact: true })).toBeVisible();
   await checkAndCapture(page, info, 'promote-fallback');
 });
 
@@ -81,7 +82,7 @@ test('CS-059c: failed automatic preview falls back without moving the tabs', asy
     await expect(panel.getByText('Loading the preview')).toBeVisible();
     const before = await tabs.boundingBox();
     release();
-    await expect(panel.getByRole('button', { name: 'Confirm and write to Sat 3 Oct · 21:00', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Schedule for Sat 3 Oct · 21:00', exact: true })).toBeVisible();
     const after = await tabs.boundingBox();
     expect(after?.y).toBe(before?.y);
     await expect(panel.getByRole('button', { name: 'Thu 1 Oct · 21:00', exact: true })).toBeEnabled();

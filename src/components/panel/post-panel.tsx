@@ -9,7 +9,8 @@ import type { Gate } from '@/domain/gates';
 import type { ReviewCard } from '@/domain/views';
 import { newOperationId, postJson } from '@/lib/client/api';
 import { buttonClass } from '../button-styles';
-import { EditorWorkspace } from '../editor/editor-workspace';
+import { EditorWorkspace, type WorkspaceControl } from '../editor/editor-workspace';
+import { ReviewActions } from '../review/review-actions';
 import { GuardedLink } from '../guarded-link';
 import { InlineResult } from '../inline-result';
 import { PromoteConfirm } from '../schedule/promote-confirm';
@@ -41,7 +42,12 @@ const DONE: Record<Transition, string> = {
   reopen: 'Reopened for review.',
 };
 
-export function PostPanel({ libraryId }: { libraryId: string }) {
+export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
+  libraryId: string;
+  /** A draft was saved; the panel host uses it for Save & next. */
+  onSaved?: () => void;
+  onSaveFailed?: () => void;
+}) {
   const dirty = useSyncExternalStore(subscribeDirty, isAnyDirty, serverSnapshot);
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -51,6 +57,9 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewWarning, setPreviewWarning] = useState<string | null>(null);
   const previewRequest = useRef(0);
+  const control = useRef<WorkspaceControl>(null);
+  /** Bumped when a change made outside the editor needs the editor to reload; a plain save never remounts it. */
+  const [editorEpoch, setEditorEpoch] = useState(0);
   const slotOptionsRef = useRef<PostPanelData['slotOptions']>([]);
   useEffect(() => { slotOptionsRef.current = load.state === 'ok' ? load.data.slotOptions : []; }, [load]);
   const pickSlot = useCallback(async (contentId: string, fallback: string[] = []) => {
@@ -116,6 +125,7 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
       setResult({ tone: 'success', text: DONE[action] });
       router.refresh();
       await refresh();
+      setEditorEpoch((n) => n + 1);
       return;
     }
     const why = body.blockers?.map((b) => b.message).join(' ');
@@ -124,6 +134,7 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
   }
 
   const draft = model.markdown.state === 'ok' ? model.markdown.body : model.sheet.draft;
+  const firstLine = draft.split('\n').find((line) => line.trim())?.trim() ?? '';
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,6 +180,28 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
         ) : (
           <p className="mt-2 text-xs text-ink-soft">Read-only access.</p>
         )}
+        {canEdit && step.kind === 'review' ? (
+          <ReviewActions
+            variant="band"
+            imageHref="#panel-image"
+            onShowQa={() => { const more = document.querySelector<HTMLDetailsElement>('details[data-more-checks]'); if (more) { more.open = true; more.scrollIntoView({ block: 'nearest' }); } }}
+            libraryId={libraryId}
+            reviewStatus={card.reviewStatus}
+            blockers={card.gates.blockers}
+            sheetRevision={card.revision}
+            dirty={dirty}
+            getDirty={() => Boolean(control.current?.isDirty()) || isAnyDirty()}
+            saveFirst={async () => {
+              // Only the draft itself is saved here; anything else unsaved (an image reason) still has to be dealt with.
+              if (!control.current?.isDirty()) return { ok: false, message: 'Save or undo your other changes first, then approve.' };
+              return control.current.save();
+            }}
+            onDone={(doneCard, message) => {
+              if (control.current) control.current.reviewed(doneCard, message);
+              else { router.refresh(); void refresh().then(() => setResult({ tone: 'success', text: message })); }
+            }}
+          />
+        ) : null}
         {result ? (
           <div className="mt-3">
             <InlineResult tone={result.tone}>{result.text}</InlineResult>
@@ -194,20 +227,18 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
               ))}
             </ul>
           )}
-          {data.slotOptions.length > 0 ? <div className={`mt-3 flex flex-col ${preview && !preview.ok ? '' : 'h-80'}`}>
+          {data.slotOptions.length > 0 ? <div className="mt-3 flex min-h-60 flex-col gap-3">
           {preview?.ok && previewWarning ? <InlineResult tone="warning">{previewWarning}</InlineResult> : null}
           {preview ? (
             preview.ok ? (
-              <div className="flex min-h-0 flex-1 flex-col gap-2">
-                <ul className="min-h-0 flex-1 overflow-y-auto text-sm" tabIndex={0} aria-label="Cells to write">
-                  {preview.preview.map((r) => (
-                    <li key={r.field} className="flex gap-2 border-t border-line py-1">
-                      <span className="w-40 shrink-0 font-medium">{r.header}</span>
-                      <span className="copy line-clamp-2 min-w-0">{r.after || '(empty)'}</span>
-                    </li>
-                  ))}
-                </ul>
-                {previewSlot ? <PromoteConfirm key={`${preview.contentId}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(previewSlot.isoDate, previewSlot.time)} libraryId={libraryId} contentId={preview.contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} /> : null}
+              <div className="flex flex-col gap-3">
+                {previewSlot ? (
+                  <div className="text-sm" data-schedule-summary>
+                    <p className="font-medium">{slotLabel(previewSlot.isoDate, previewSlot.time)} · {summary.platform}</p>
+                    <p className="copy line-clamp-2 text-ink-soft">{firstLine || '(no text yet)'}</p>
+                  </div>
+                ) : null}
+                {previewSlot ? <PromoteConfirm key={`${preview.contentId}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(previewSlot.isoDate, previewSlot.time)} platform={summary.platform} libraryId={libraryId} contentId={preview.contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} /> : null}
               </div>
             ) : (
               <InlineResult tone="warning">{preview.problems?.join(' ') || preview.message || 'This slot cannot be used.'}</InlineResult>
@@ -246,11 +277,14 @@ export function PostPanel({ libraryId }: { libraryId: string }) {
 
       {tab === 'edit' ? (
         <div role="tabpanel" aria-label="Edit">
-          <EditorWorkspace key={model.sheet.revision} model={model} canEdit={canEdit} ns={data.ns} reviewActions inlineImage onSaved={() => { void refresh().then(() => setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved to the master Markdown and mirrored to the Sheet.' })); }} onReviewed={(text) => { void refresh().then(() => setResult({ tone: 'success', text })); }} />
+          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} reviewActions={step.kind !== 'review'} inlineImage
+            imageSection={({ checkHost, decisionShown }) => <ImageSection bare libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />}
+            onSaved={() => { void refresh().then(() => { setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved.' }); onSaved?.(); }); }}
+            onSaveFailed={onSaveFailed}
+            onChanged={() => void refresh()}
+            onReviewed={(text) => { void refresh().then(() => setResult({ tone: 'success', text })); }} />
         </div>
       ) : null}
-
-      <ImageSection key={`${libraryId}-${model.sheet.revision}`} libraryId={libraryId} canEdit={canEdit} dirty={dirty} />
 
       {tab === 'details' ? (
         <div role="tabpanel" aria-label="Details" className="flex flex-col gap-3 text-sm">

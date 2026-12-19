@@ -26,7 +26,7 @@ test('bulk check images, approve a sketch, render and bulk create at phone and d
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('list', { name: 'Sketch options' })).toBeVisible();
   await panel.getByRole('list', { name: 'Sketch options' }).scrollIntoViewIfNeeded();
-  expect((await new AxeBuilder({ page }).include('[aria-labelledby="image-section-heading"]').analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).include('#image-section').analyze()).violations).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('image-sketch.png'), fullPage: false });
   await panel.getByRole('button', { name: /^Make image from/ }).first().click();
   await expect(panel.getByText(/Image made\./)).toBeVisible();

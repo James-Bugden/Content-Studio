@@ -140,7 +140,7 @@ export function SlotPanel({ contentId }: { contentId: string }) {
                     </li>
                   ))}
                 </ul>
-                {picked ? <PromoteConfirm key={`${picked}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(slot.isoDate, slot.time)} libraryId={picked} contentId={contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} /> : null}
+                {picked ? <PromoteConfirm key={`${picked}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(slot.isoDate, slot.time)} platform={slot.platform} libraryId={picked} contentId={contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} /> : null}
               </div>
             ) : (
               <div className="mt-3">

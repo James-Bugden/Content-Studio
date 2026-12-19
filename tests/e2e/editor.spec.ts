@@ -35,7 +35,7 @@ test('REV-07: exact emoji, CJK, whitespace and line breaks round-trip', async ({
   const exact = '談薪水不是吵架 🙂\n\n  indented line\t\n\n\nlast line with trailing spaces   ';
   await editor(page).fill(exact);
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   const res = await page.request.get('/api/library/SYN-L008/editor');
   const body = (await res.json()) as { model: { sheet: { draft: string }; markdown: { body: string }; mismatch: boolean } };
   expect(body.model.sheet.draft).toBe(exact);
@@ -60,7 +60,7 @@ test('REV-08: an external Markdown edit becomes a three-way comparison, not last
   await dialog.getByRole('button', { name: 'Keep mine and review again' }).click();
   await expect(editor(page)).toHaveValue('My version of the post.');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
 });
 
 test('two tabs: the second save conflicts instead of overwriting the first', async ({ page, context }) => {
@@ -69,7 +69,7 @@ test('two tabs: the second save conflicts instead of overwriting the first', asy
   await second.goto('/review/SYN-L005');
   await editor(page).fill('First tab text.');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   await editor(second).fill('Second tab text.');
   await second.getByRole('button', { name: 'Save draft' }).click();
   await expect(second.getByRole('dialog')).toBeVisible();
@@ -83,7 +83,7 @@ test('DRV-04: Sheet failure after the Markdown write shows steps and a same-oper
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('Some steps still need to run')).toBeVisible();
   await page.getByRole('button', { name: /Retry/ }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   const model = (await (await page.request.get('/api/library/SYN-L001/editor')).json()) as { model: { sheet: { draft: string }; markdown: { body: string } } };
   expect(model.model.sheet.draft).toBe('Retry me.');
   expect(model.model.markdown.body).toBe('Retry me.');
@@ -107,14 +107,14 @@ test('a Sheet and Markdown mismatch is shown and can be reconciled explicitly', 
   await control(page.request, { kind: 'sheet_edit', libraryId: 'SYN-L001', header: 'Draft Content', value: 'Old Sheet mirror' });
   await page.goto('/review/SYN-L001');
   // The notice is found by the sentence only it has.
-  const notice = page.getByText('Saving makes the Sheet match the Markdown.');
+  const notice = page.getByText('Saving makes Content Studio match the Markdown.');
   await expect(notice).toBeVisible();
   // CS-058: the notice sits below the copy and the review controls, not above the copy.
   const copyBox = await editor(page).boundingBox();
   const noticeBox = await notice.boundingBox();
   expect(noticeBox!.y).toBeGreaterThan(copyBox!.y + copyBox!.height);
-  await page.getByRole('button', { name: 'Make the Sheet match the Markdown' }).click();
-  await expect(page.getByText(/mirrored to the Sheet|Already saved/)).toBeVisible();
+  await page.getByRole('button', { name: 'Make Content Studio match the Markdown' }).click();
+  await expect(page.getByText(/and Content Studio\.|Already saved/)).toBeVisible();
   await expect(notice).toBeHidden();
   const model = (await (await page.request.get('/api/library/SYN-L001/editor')).json()) as { model: { mismatch: boolean } };
   expect(model.model.mismatch).toBe(false);
@@ -138,14 +138,16 @@ test('CS-049: the editor page can approve, waits for unsaved edits, and blocks u
   const approveOnly = review.getByRole('button', { name: 'Approve only' });
   await expect(approveOnly).toBeEnabled();
 
-  // Unsaved text: approval waits, because the stamp covers the saved copy.
+  // CS-096: unsaved text no longer blocks approval. Approve saves it first, through the guarded save, then approves.
   await editor(page).fill('A synthetic unsaved change');
-  await expect(approveOnly).toBeDisabled();
-  await expect(review.getByText('Save the draft before approving.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Undo changes' }).click();
+  await expect(approveOnly).toBeEnabled();
+  await expect(review.getByText('Save the draft before approving.', { exact: false })).toHaveCount(0);
 
   await approveOnly.click();
   await expect(review.getByRole('status').filter({ hasText: 'Approved.' })).toBeVisible();
+  const approved = (await (await page.request.get('/api/library/SYN-L008/editor')).json()) as { model: { markdown: { body: string }; reviewStatus: string } };
+  expect(approved.model.markdown.body).toBe('A synthetic unsaved change');
+  expect(approved.model.reviewStatus).toBe('Approved');
   await expect(review.getByText(/^✓\s*Approved\.$/)).toBeVisible();
   await expect(review.getByRole('button', { name: 'Approve only' })).toHaveCount(0);
 

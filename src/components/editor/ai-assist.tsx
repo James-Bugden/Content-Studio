@@ -56,6 +56,8 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
   const [recorded, setRecorded] = useState<Recorded>({ kind: 'idle' });
   const [hooks, setHooks] = useState<HookAlternative[]>([]);
   const [failures, setFailures] = useState<Failure[]>([]);
+  /** The exact text the shown results are about. */
+  const [checkedText, setCheckedText] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const latest = useRef({ text, dirty, decided, revision });
   useEffect(() => { latest.current = { text, dirty, decided, revision }; });
@@ -66,6 +68,7 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
     const ctrl = new AbortController();
     controller.current = ctrl;
     const draft = text;
+    setCheckedText(draft);
     setPhase({ kind: 'running' });
     setPending(PARTS);
     setImage(null); setHooks([]); setQa(null); setFailures([]); setRecorded({ kind: 'idle' });
@@ -127,6 +130,8 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
   }
 
   const running = phase.kind === 'running';
+  // Earlier results stay visible after an edit or a save; they are only marked as out of date.
+  const outOfDate = checkedText !== null && checkedText !== text && (qa !== null || image !== null || hooks.length > 0);
   return (
     <div className="flex w-full min-w-0 flex-col items-start gap-2">
       {canEdit ? (
@@ -141,14 +146,15 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
       {running ? <p role="status" className="inline-flex items-center gap-2 text-sm"><span aria-hidden="true" className="size-3 rounded-full border-2 border-ink border-t-transparent motion-safe:animate-spin" />Checking {pending.map((p) => AI_PART_LABEL[p].toLowerCase()).join(', ') || 'results'}…</p> : null}
       {phase.kind === 'cancelled' ? <p role="status" className="text-sm">Cancelled.</p> : null}
 
-      {qa ? <QaChips proposal={qa} stale={qa.draftHash !== fingerprint(text)} /> : null}
+      {outOfDate ? <p role="status" className="text-sm font-semibold" data-ai-out-of-date>Out of date. Check again.</p> : null}
+      {qa ? <QaChips proposal={qa} /> : null}
 
       {image ? (
         <p role="status" className="min-w-0 text-sm" data-image-verdict={image.verdict}>
           <strong>{image.verdict === 'needs_image' ? 'Needs an image' : 'No image needed'}</strong>
           {' · '}{image.reason}
           {recorded.kind === 'saved' ? <span className="text-ink-soft"> {recorded.label === 'sketch options' ? 'Sketch options saved.' : `Recorded as ${recorded.label}.`}</span> : null}
-          {image.options.length > 0 ? <> <a href="#image-section-heading" className="underline">{image.options.length === 1 ? '1 sketch option' : `${image.options.length} sketch options`} in Image</a></> : null}
+          {image.options.length > 0 ? <> <a href="#panel-image" className="underline">{image.options.length === 1 ? '1 sketch option' : `${image.options.length} sketch options`} in Image</a></> : null}
           {recorded.kind === 'skipped' ? <span className="text-ink-soft"> Save the draft to record it.</span> : null}
           {recorded.kind === 'failed' ? <span className="font-semibold text-block"> Not recorded.</span> : null}
         </p>
@@ -174,7 +180,7 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
 }
 
 /** English check result as chips; the findings themselves are in the English check panel. */
-function QaChips({ proposal, stale }: { proposal: QaProposal; stale: boolean }) {
+function QaChips({ proposal }: { proposal: QaProposal }) {
   const count = (s: 'must' | 'should' | 'consider') => proposal.findings.filter((f) => f.severity === s).length;
   const chips = ([['must', 'must fix'], ['should', 'should fix'], ['consider', 'to consider']] as const).filter(([s]) => count(s) > 0);
   return (
@@ -183,7 +189,6 @@ function QaChips({ proposal, stale }: { proposal: QaProposal; stale: boolean }) 
       {chips.length === 0 ? <span className="rounded-sm border border-line px-1.5 text-xs font-semibold">No issues</span>
         : chips.map(([s, label]) => <span key={s} className={`rounded-sm border px-1.5 text-xs font-semibold ${s === 'must' ? 'border-block text-block' : 'border-line'}`}>{count(s)} {label}</span>)}
       {chips.length > 0 ? <span className="text-ink-soft">Details in English check.</span> : null}
-      {stale ? <span className="text-ink-soft">Out of date: the text changed.</span> : null}
     </p>
   );
 }

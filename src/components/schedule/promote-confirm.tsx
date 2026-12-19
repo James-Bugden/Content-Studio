@@ -16,7 +16,7 @@ import { ScheduledTypefully } from './scheduled-typefully';
  */
 type Result = { ok: true; replayed: boolean; contentId: string } | { ok: false; code: string; message?: string; problems?: string[]; blockers?: Gate[] };
 
-export function PromoteConfirm(props: { libraryId: string; contentId: string; slotLabel: string; libraryRevision: string; scheduleRevision: string }) {
+export function PromoteConfirm(props: { libraryId: string; contentId: string; slotLabel: string; /** Shown in the result line, e.g. LinkedIn. */ platform?: string; libraryRevision: string; scheduleRevision: string }) {
   const router = useRouter();
   const [opId] = useState(() => newOperationId('promote'));
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,8 @@ export function PromoteConfirm(props: { libraryId: string; contentId: string; sl
     return (
       <div className="flex flex-col gap-3">
         <InlineResult tone="success">
-          Scheduled into {result.contentId}
+          Scheduled for {props.slotLabel.replace(' \u00b7 ', ', ')}
+          {props.platform ? ` (${props.platform})` : ''}
           {result.replayed ? ' (it was already there)' : ''}.{' '}
           <button type="button" className="underline" onClick={() => router.push('/schedule')}>
             Open the schedule
@@ -72,7 +73,7 @@ export function PromoteConfirm(props: { libraryId: string; contentId: string; sl
       ) : null}
       <div>
         <button type="button" className={buttonClass('primary')} disabled={busy} onClick={() => void confirm()}>
-          {busy ? 'Scheduling…' : `Confirm and write to ${props.slotLabel}`}
+          {busy ? 'Scheduling…' : `Schedule for ${props.slotLabel}`}
         </button>
       </div>
     </div>

@@ -214,11 +214,11 @@ describe('DeletePost (#242)', () => {
     return render(<ToastProvider><DeletePost libraryId="SYN-L001" revision="rev-1" disabled={false} /></ToastProvider>);
   }
 
-  it('is a labelled danger button with an icon that asks for confirmation with focus on Cancel', () => {
+  it('is a small labelled text link (CS-096) that still asks for confirmation with focus on Cancel', () => {
     setup(async () => Response.json({ ok: true }));
     const open = screen.getByRole('button', { name: 'Delete post' });
-    expect(open.querySelector('svg')).not.toBeNull();
-    expect(open.className).toMatch(/border-block/);
+    expect(open.className).toMatch(/underline/);
+    expect(open.className).not.toMatch(/border-2/);
     fireEvent.click(open);
     const group = screen.getByRole('group', { name: 'Confirm delete' });
     expect(within(group).getByText(/Delete this post\?/)).toBeTruthy();

@@ -33,9 +33,9 @@ for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'des
     const list = panel.getByRole('list', { name: 'Sketch options' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveCount(3);
-    await expect(panel.getByText('Needs an image', { exact: true })).toBeVisible();
+    await expect(panel.locator('#panel-image').getByText('Needs an image', { exact: true })).toBeVisible();
     await list.scrollIntoViewIfNeeded();
-    expect((await new AxeBuilder({ page }).include('[aria-labelledby="image-section-heading"]').analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).include('#image-section').analyze()).violations).toEqual([]);
 
     // The sketch boxes scroll inside the card instead of widening the page.
     for (const pre of await list.locator('pre').all()) {
@@ -55,7 +55,7 @@ for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'des
     const image = panel.getByRole('img', { name: 'The image made from the chosen sketch' });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await expect(panel.getByRole('button', { name: 'Download' })).toBeVisible();
+    await expect(panel.locator('#image-section').getByRole('button', { name: 'Download' })).toBeVisible();
     expect((await (await page.request.get(`/api/images?id=${id}`)).json()).image).toMatchObject({ hasImage: true, approval: 'approved' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

@@ -33,9 +33,9 @@ type Action = 'link' | 'create' | 'sync-final' | 'push';
 const RETRY_SAME_OP = new Set(['PROVIDER_UNAVAILABLE', 'PARTIAL_FAILURE', 'RATE_LIMITED', 'UNKNOWN']);
 
 const NEWER_WORDS: Record<CopyComparison['newer'], string> = {
-  same: 'Final Content and Typefully match exactly.',
+  same: 'The final text and Typefully match exactly.',
   typefully: 'Typefully is newer: its text changed after the last sync.',
-  sheet: 'The Sheet is newer: Final Content was edited after the last sync.',
+  sheet: 'Content Studio is newer: the final text was edited after the last sync.',
   both: 'Both changed after the last sync. Compare them and choose explicitly.',
   unknown: 'There is no sync record yet, so which is newer is unknown. Compare before choosing.',
 };
@@ -43,6 +43,13 @@ const NEWER_WORDS: Record<CopyComparison['newer'], string> = {
 function when(iso: string | null): string {
   if (!iso) return 'Not set';
   return formatTaipei(iso) ?? iso;
+}
+
+/** The draft in Typefully already reads exactly like this post, so there is nothing to compare. */
+function textsMatch(c: CopyComparison): boolean {
+  // Exact, like the server: whitespace counts. Both the working copy and, when set, the final text must equal Typefully.
+  if (!c.typefully) return false;
+  return c.sheetWorking === c.typefully && (c.sheetFinal === '' || c.sheetFinal === c.typefully);
 }
 
 function percent(n: number): string {
@@ -150,15 +157,15 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
 
   const syncFinal = (resolve?: 'take_typefully') =>
     run('sync-final', resolve ? 'sync-final:resolve' : 'sync-final', resolve ? { resolve } : {}, (s) =>
-      s.replayed ? 'Final Content already matched Typefully. Nothing needed writing.' : 'Typefully’s exact text is now in Final Content. Content was not changed.',
+      s.replayed ? 'The final text already matched Typefully. Nothing needed writing.' : 'Typefully’s exact text is now the final text. The working copy was not changed.',
     );
   const push = (resolve?: 'take_sheet') =>
-    run('push', resolve ? 'push:resolve' : 'push', resolve ? { resolve } : {}, (s) => (s.replayed ? 'Typefully already had this text. Nothing needed sending.' : 'The Sheet text was sent to Typefully.'));
+    run('push', resolve ? 'push:resolve' : 'push', resolve ? { resolve } : {}, (s) => (s.replayed ? 'Typefully already had this text. Nothing needed sending.' : 'The Content Studio text was sent to Typefully.'));
   const link = (draftId: string) =>
-    run('link', `link:${draftId}`, { draftId }, (s) => (s.replayed ? 'This draft was already linked.' : `Linked Typefully draft ${draftId} to ${row.contentId}.`));
+    run('link', `link:${draftId}`, { draftId }, (s) => (s.replayed ? 'This draft was already linked.' : 'Linked the Typefully draft to this post.'));
   const create = () =>
     run('create', 'create', { timing: 'plan' }, (s) =>
-      s.replayed ? 'An earlier attempt had already created the draft. It is now linked; no second draft was made.' : 'Created a planned draft in Typefully and linked it to this row.',
+      s.replayed ? 'An earlier attempt had already created the draft. It is now linked; no second draft was made.' : 'Created a planned draft in Typefully and linked it to this post.',
     );
 
   const readOnlyNote = canEdit ? null : <p className="text-sm text-ink-soft">Read only: only the owner can link, create or sync Typefully drafts.</p>;
@@ -197,18 +204,26 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
         </InlineResult>
       ) : null}
 
-      {panel.kind === 'linked' ? (
+      {panel.kind === 'linked' && textsMatch(panel.comparison) && !panel.platformMismatch ? (
+        <p className="text-sm" data-typefully-match>
+          <span aria-hidden="true" className="font-semibold text-green">✓ </span>Linked. Typefully matches this post.
+          <span className="text-ink-soft"> {panel.draft.status} in Typefully.</span>
+          {panel.draft.scheduledAt ? <span className="text-ink-soft"> Planned for {when(panel.draft.scheduledAt)} Taipei.</span> : null}
+        </p>
+      ) : null}
+
+      {panel.kind === 'linked' && !(textsMatch(panel.comparison) && !panel.platformMismatch) ? (
         <div className="flex flex-col gap-3">
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-green bg-green-soft px-2.5 py-0.5 font-semibold text-green">
               <span aria-hidden="true">✓</span> Linked
             </span>
             <span>
-              Draft <span className="font-mono">{panel.draft.draftId}</span> · {panel.draft.status} in Typefully
+              {panel.draft.status} in Typefully
               {panel.draft.scheduledAt ? ` · planned for ${when(panel.draft.scheduledAt)} Taipei` : ''}
             </span>
           </p>
-          {panel.platformMismatch ? <InlineResult tone="error">This draft is not enabled for {row.platformRaw}. Relink the row in the Sheet.</InlineResult> : null}
+          {panel.platformMismatch ? <InlineResult tone="error">This draft is not enabled for {row.platformRaw}. Link this post to another draft.</InlineResult> : null}
           <p className="text-sm" data-newer={panel.comparison.newer}>
             <span className="font-semibold">Which is newer: </span>
             {NEWER_WORDS[panel.comparison.newer]}
@@ -217,21 +232,21 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
             Last sync: {panel.comparison.lastSyncAt ? `${when(panel.comparison.lastSyncAt)} Taipei` : 'never'} · Typefully last edited: {when(panel.comparison.typefullyUpdatedAt)} Taipei
           </p>
           <div className="grid gap-3 lg:grid-cols-3">
-            <Pane label="Sheet working copy" hint={row.platform === 'Threads' ? 'Chinese Content' : 'Content'} text={panel.comparison.sheetWorking} />
-            <Pane label="Sheet final copy" hint="Final Content" text={panel.comparison.sheetFinal} />
+            <Pane label="Content Studio working copy" hint={row.platform === 'Threads' ? 'Chinese version' : 'working copy'} text={panel.comparison.sheetWorking} />
+            <Pane label="Content Studio final copy" hint="final text" text={panel.comparison.sheetFinal} />
             <Pane label="Typefully current text" hint="in Typefully now" text={panel.comparison.typefully} />
           </div>
           {canEdit ? (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={buttonClass('primary')} disabled={busy !== null} onClick={() => void syncFinal()}>
-                {busy === 'sync-final' ? 'Copying from Typefully' : 'Take Typefully’s text into Final Content'}
+                {busy === 'sync-final' ? 'Copying from Typefully' : 'Take Typefully’s text into the final text'}
               </button>
               <button type="button" className={buttonClass('secondary')} disabled={busy !== null || panel.draft.status === 'Published'} onClick={() => void push()}>
-                {busy === 'push' ? 'Sending to Typefully' : 'Send the Sheet text to Typefully'}
+                {busy === 'push' ? 'Sending to Typefully' : 'Send the Content Studio text to Typefully'}
               </button>
             </div>
           ) : null}
-          {canEdit ? <p className="text-xs text-ink-soft">Taking Typefully&apos;s text writes it exactly into Final Content and never changes Content. Sending the Sheet text uses Final Content, or the working copy when Final Content is empty.</p> : null}
+          {canEdit ? <p className="text-xs text-ink-soft">Taking Typefully&apos;s text writes it exactly into the final text and never changes the working copy. Sending the Content Studio text uses the final text, or the working copy when there is no final text.</p> : null}
         </div>
       ) : null}
 
@@ -294,7 +309,7 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
             {canEdit ? (
               <div className="flex flex-col gap-2">
                 <p className="text-sm">
-                  This creates one <span className="font-semibold">planned</span> draft dated {when(panel.row.plannedAt)} Taipei with the {row.platform === 'Threads' ? 'Chinese Content' : 'Content'} text. A planned draft does not publish automatically; you schedule it in Typefully.
+                  This creates one <span className="font-semibold">planned</span> draft dated {when(panel.row.plannedAt)} Taipei with the {row.platform === 'Threads' ? 'Chinese' : 'post'} text. A planned draft does not publish automatically; you schedule it in Typefully.
                 </p>
                 <div>
                   <button type="button" className={buttonClass('primary')} disabled={busy !== null} onClick={() => void create()}>
@@ -305,18 +320,18 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
             ) : null}
           </div>
         ) : (
-          <StateView kind="blocked" title="No planned date and time" detail="The row has no readable date or Publish Time (Taipei), so Typefully cannot be searched or a draft planned." nextStep="Set the slot time in the Sheet." />
+          <StateView kind="blocked" title="No planned date and time" detail="This slot has no readable date or time, so Typefully cannot be searched or a draft planned." nextStep="Set the slot time." />
         )
       ) : null}
 
       {panel.kind === 'invalid_row' ? (
-        <StateView kind="blocked" title="Platform not recognised" detail="This row's Platform cell is blank or not X, Threads or LinkedIn, so it cannot be matched to Typefully." nextStep="Fix the Platform cell in the Sheet." />
+        <StateView kind="blocked" title="Platform not recognised" detail="This post's platform is blank or not X, Threads or LinkedIn, so it cannot be matched to Typefully." nextStep="Set the platform." />
       ) : null}
 
       {panel.kind === 'provider_error' ? (
         <StateView
           kind={ERROR_STATE_KIND[panel.code]}
-          title={panel.code === 'CONFIG_MISSING' ? 'Typefully is not configured' : panel.provider === 'db' ? 'The database could not be read' : panel.provider === 'sheet' ? 'The Sheet could not be read' : 'Typefully could not be checked'}
+          title={panel.code === 'CONFIG_MISSING' ? 'Typefully is not configured' : panel.provider === 'db' ? 'The database could not be read' : panel.provider === 'sheet' ? 'Content Studio could not be read' : 'Typefully could not be checked'}
           detail="Nothing was linked, created or changed. Review and scheduling keep working without Typefully."
           nextStep={panel.code === 'CONFIG_MISSING' ? 'Add the Typefully key and social set, then reload.' : 'Check again in a moment.'}
         />
@@ -329,17 +344,17 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
         <ConflictDialog
           open
           onClose={() => setConflict(null)}
-          title={conflict.direction === 'sync' ? 'Final Content was edited in the Sheet' : 'Typefully was edited'}
+          title={conflict.direction === 'sync' ? 'The final text was edited in Content Studio' : 'Typefully was edited'}
           description={
             conflict.direction === 'sync'
-              ? 'Current is the Sheet’s Final Content now; proposed is Typefully’s text. Nothing was overwritten. Choose explicitly.'
-              : 'Current is Typefully’s text now; proposed is the Sheet text. Nothing was overwritten. Choose explicitly.'
+              ? 'Current is the Content Studio final text now; proposed is Typefully’s text. Nothing was overwritten. Choose explicitly.'
+              : 'Current is Typefully’s text now; proposed is the Content Studio text. Nothing was overwritten. Choose explicitly.'
           }
           current={conflict.direction === 'sync' ? conflict.comparison.sheetFinal : conflict.comparison.typefully}
           proposed={conflict.direction === 'sync' ? conflict.comparison.typefully : conflict.comparison.sheetFinal || conflict.comparison.sheetWorking}
           actions={[
-            { label: 'Take Typefully’s text into Final Content', variant: 'primary', onSelect: () => void syncFinal('take_typefully') },
-            { label: 'Send the Sheet text to Typefully', onSelect: () => void push('take_sheet') },
+            { label: 'Take Typefully’s text into the final text', variant: 'primary', onSelect: () => void syncFinal('take_typefully') },
+            { label: 'Send the Content Studio text to Typefully', onSelect: () => void push('take_sheet') },
           ]}
         />
       ) : null}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMoreChecks } from './support/more-checks';
 import { ERROR_CATALOGUE } from '../../src/domain/errors';
 import { control, signIn, observe, report, settled, designatedState, noWrites, overflow, navigate, FAULTS, SHEET_READERS } from './sweep-checks';
 
@@ -75,6 +76,7 @@ for (const [code, kind] of FAULTS) {
           await control(page, { kind: 'ai_fail', code });
           const status = ERROR_CATALOGUE[code].status;
           if (status >= 400) monitor.expectResponse(endpoint, status);
+          if (route.startsWith('/review/')) await openMoreChecks(page);
           await page.getByRole('button', { name: button, exact: true }).click();
           await designatedState(page, kind);
           // A secondary section may legitimately be empty (e.g. alternatives

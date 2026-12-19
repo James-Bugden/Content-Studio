@@ -99,13 +99,13 @@ export function evaluateLibraryGates(item: LibraryItem, ctx: GateContext): GateR
   if (item.sourcePlatform) enums.push(['Source Platform', item.sourcePlatform]);
   for (const [field, parsed] of enums) {
     if (!parsed.ok) {
-      gates.push(hard('UNRECOGNISED_VALUE', field, `${field} holds a value Content Studio does not recognise.`, `Set ${field} to a listed value in the Sheet`));
+      gates.push(hard('UNRECOGNISED_VALUE', field, `${field} holds a value Content Studio does not recognise.`, `Set ${field} to a listed value`));
     }
   }
   if (item.queueForSchedule === null) {
     gates.push(hard('UNRECOGNISED_VALUE', 'Queue for Schedule', 'Queue for Schedule is not a checkbox value.', 'Reset the Queue for Schedule checkbox'));
   }
-  if (item.libraryId === '') gates.push(hard('MISSING_IDENTITY', 'Library ID', 'This row has no Library ID.', 'Add a Library ID in the Sheet'));
+  if (item.libraryId === '') gates.push(hard('MISSING_IDENTITY', 'Library ID', 'This post has no ID.', 'Re-create the post with an ID'));
 
   // Risk.
   if (item.duplicateQa.ok) {
@@ -121,10 +121,10 @@ export function evaluateLibraryGates(item: LibraryItem, ctx: GateContext): GateR
   // Editorial.
   if (item.draftContent.trim() === '') gates.push(hard('MISSING_COPY', 'Draft Content', 'There is no platform copy yet.', 'Write the draft in the editor'));
   if (item.sourceMarkdown.trim() === '' && item.sourceMasterFile.trim() === '') {
-    gates.push(hard('MISSING_SOURCE_LINK', 'Source Markdown', 'No source Markdown is linked.', 'Link the source Markdown file in the Sheet'));
+    gates.push(hard('MISSING_SOURCE_LINK', 'Source Markdown', 'No source file is linked.', 'Link the source file'));
   }
   if (ctx.markdown === 'mismatch') {
-    gates.push(hard('MARKDOWN_MISMATCH', 'Draft Content', 'The Sheet draft and the Markdown section differ.', 'Open the editor and reconcile the two versions'));
+    gates.push(hard('MARKDOWN_MISMATCH', 'Draft Content', 'The saved draft and the source file differ.', 'Open the editor and reconcile the two versions'));
   }
   if (item.currentHook.trim() === '') gates.push(hard('HOOK_MISSING', 'Current Hook', 'No hook has been chosen.', 'Choose a hook'));
 
@@ -217,7 +217,7 @@ function visualGates(item: LibraryItem, ctx: GateContext, platform: Platform | n
       out.push(hard('VISUAL_UNDECIDED', 'Visual Source', 'No visual decision yet.', 'Choose Text only, Original graphic or a screenshot'));
       return out;
     case 'invalid':
-      out.push(hard('VISUAL_INVALID', 'Visual Source', 'Visual Source is not a recognised decision or screenshot id.', 'Fix Visual Source in the Sheet'));
+      out.push(hard('VISUAL_INVALID', 'Visual Source', 'The image setting is not a recognised decision or screenshot.', 'Fix the image setting'));
       return out;
     case 'text_only':
       return out;

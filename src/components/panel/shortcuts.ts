@@ -44,6 +44,19 @@ export function neighbour(ids: readonly string[], current: string, direction: -1
   return index < 0 ? null : ids[index + direction] ?? null;
 }
 
+/**
+ * After an action the focused button may be disabled or gone, which leaves focus on the page behind the
+ * panel where no shortcut can hear it. Put it on the panel body (without scrolling) when that happens.
+ */
+export function ensurePanelFocus(dialog: HTMLDialogElement, body: HTMLElement | null): void {
+  if (!dialog.open || !body) return;
+  const active = document.activeElement;
+  const lost = !active || active === document.body || active === document.documentElement
+    || (active instanceof HTMLButtonElement && active.disabled) || !active.isConnected;
+  if (!lost) return;
+  body.focus({ preventScroll: true });
+}
+
 export { isTypingTarget };
 
 export const SHORTCUT_HELP: { group: string; items: { keys: string; what: string }[] }[] = [

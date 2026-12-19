@@ -30,7 +30,7 @@ test('DRV-03/04: save with a failed store step retries the same operation and pr
   expect(partial).toMatchObject({ ok: false, code: 'PARTIAL_FAILURE', steps: [{ provider: 'drive', status: 'done' }, { provider: store, status: 'failed' }] });
   await expect(page.getByText('Some steps still need to run')).toBeVisible();
   await page.getByRole('button', { name: /Retry/ }).click();
-  await expect(page.getByText(`Saved to the master Markdown and mirrored to the ${store === 'db' ? 'database' : 'Sheet'}.`)).toBeVisible();
+  await expect(page.getByText(`Saved to the master Markdown and ${store === 'db' ? 'mirrored to the database' : 'Content Studio'}.`)).toBeVisible();
   const { model } = await (await page.request.get('/api/library/SYN-L001/editor')).json();
   expect(model.sheet.draft).toBe(exact); expect(model.markdown.body).toBe(exact);
   await page.reload();

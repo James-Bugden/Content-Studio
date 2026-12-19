@@ -164,7 +164,7 @@ export function VisualEditor({ initial, canEdit, onChanged }: { initial: VisualI
     if ((body.code === 'STALE_READ' || body.code === 'CONFLICT') && body.current) {
       setPendingOp(null);
       setLatest(body.current);
-      setResult({ section, tone: 'warning', text: body.message ?? 'This item changed in the Sheet after you opened it. Nothing was written.' });
+      setResult({ section, tone: 'warning', text: body.message ?? 'This item changed after you opened it. Nothing was written.' });
       return body;
     }
     if (body.code === 'GATE_BLOCKED') {
@@ -512,7 +512,7 @@ export function VisualEditor({ initial, canEdit, onChanged }: { initial: VisualI
             <dl className="mt-2 text-sm">
               <dt className="text-ink-soft">Screenshot id</dt>
               <dd className="font-mono">{item.screenshotId}</dd>
-              <dt className="mt-2 text-ink-soft">Alt text (from the Sheet)</dt>
+              <dt className="mt-2 text-ink-soft">Alt text (saved)</dt>
               <dd>{item.altText || 'None yet'}</dd>
             </dl>
           ) : (

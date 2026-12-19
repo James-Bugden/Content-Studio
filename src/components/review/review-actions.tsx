@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { approvalBlockers } from '@/domain/approval';
 import type { Gate } from '@/domain/gates';
 import { newOperationId, postJson } from '@/lib/client/api';
@@ -26,7 +26,15 @@ const DONE: Record<Action, string> = {
   request_changes: 'Changes requested.',
 };
 
-export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa }: {
+export type SaveFirst = () => Promise<{ ok: true; revision: string } | { ok: false; message: string }>;
+
+export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa, variant = 'section', saveFirst, getDirty }: {
+  /** `band` is the row of buttons at the top of the panel; `section` is the boxed Review block. */
+  variant?: 'section' | 'band';
+  /** Saves unsaved edits through the editor's own guarded save and returns the new revision. Approve calls it first. */
+  saveFirst?: SaveFirst;
+  /** Read at click time, so an edit typed a moment ago is never missed. */
+  getDirty?: () => boolean;
   imageHref?: string;
   onShowQa?: () => void;
   libraryId: string;
@@ -39,15 +47,40 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
   onDone: (card: ReviewCard, message: string) => void;
 }) {
   const [busy, setBusy] = useState<Action | null>(null);
+  const lock = useRef(false);
   const [result, setResult] = useState<{ tone: 'success' | 'warning' | 'error'; text: string } | null>(null);
   const blocking = approvalBlockers(blockers);
   const approved = reviewStatus === 'Approved';
 
   async function run(action: Action) {
+    // A ref, not state: two quick clicks must never send two approvals.
+    if (lock.current) return;
+    lock.current = true;
     setBusy(action);
     setResult(null);
-    const res = await postJson<Outcome>('/api/review/transition', { operationId: newOperationId('review'), libraryId, expectedRevision: sheetRevision, action });
-    setBusy(null);
+    try {
+      await go(action);
+    } finally {
+      lock.current = false;
+      setBusy(null);
+    }
+  }
+
+  async function go(action: Action) {
+    let expectedRevision = sheetRevision;
+    if (action !== 'request_changes') {
+      const unsaved = getDirty ? getDirty() : dirty;
+      if (unsaved && saveFirst) {
+        // Approve never writes around the guarded save: same revision and conflict checks, same conflict state.
+        const saved = await saveFirst();
+        if (!saved.ok) { setResult({ tone: 'warning', text: saved.message }); return; }
+        expectedRevision = saved.revision;
+      } else if (unsaved) {
+        setResult({ tone: 'warning', text: 'Save or undo your changes first, then approve.' });
+        return;
+      }
+    }
+    const res = await postJson<Outcome>('/api/review/transition', { operationId: newOperationId('review'), libraryId, expectedRevision, action });
     const body = res.body as Outcome;
     if (body.ok) {
       setResult({ tone: 'success', text: DONE[action] });
@@ -61,31 +94,40 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
     });
   }
 
+  const noEditsBlock = busy !== null || blocking.length > 0;
+  const buttons = (
+    <div className="flex flex-wrap items-center gap-2">
+      {!approved ? <>
+        <button type="button" data-shortcut="approve-and-queue" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title="Approve and queue (Ctrl or Cmd + Shift + Enter)" className={buttonClass('approve')} disabled={noEditsBlock} onClick={() => void run('approve_and_queue')}>
+          {busy === 'approve_and_queue' ? 'Approving…' : 'Approve and queue'}
+        </button>
+        <button type="button" className={buttonClass('secondary')} disabled={noEditsBlock} onClick={() => void run('approve')}>
+          {busy === 'approve' ? 'Approving…' : 'Approve only'}
+        </button>
+      </> : null}
+      <button type="button" className={buttonClass('secondary')} disabled={busy !== null} onClick={() => void run('request_changes')}>
+        {busy === 'request_changes' ? 'Saving…' : 'Request changes'}
+      </button>
+    </div>
+  );
+  const help = !approved ? <ApprovalHelp libraryId={libraryId} dirty={false} blockers={blocking} imageHref={imageHref} onShowQa={onShowQa} /> : null;
+  const outcome = result ? <InlineResult tone={result.tone}>{result.text}</InlineResult> : null;
+  if (variant === 'band') {
+    return <div className="mt-3 flex flex-col gap-2" data-review-actions="band">{buttons}{help}{outcome}</div>;
+  }
   return (
     <section aria-labelledby={`review-actions-${libraryId}`} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-3">
-      <h3 id={`review-actions-${libraryId}`} className="text-sm font-semibold">
+      <h2 id={`review-actions-${libraryId}`} className="text-sm font-semibold">
         Review
-      </h3>
+      </h2>
       {approved ? (
         <p className="text-sm">
           <span aria-hidden="true" className="font-semibold text-green">✓ </span>Approved.
         </p>
       ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          {!approved ? <>
-          <button type="button" data-shortcut="approve-and-queue" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title="Approve and queue (Ctrl or Cmd + Shift + Enter)" className={buttonClass('approve', 'sm')} disabled={busy !== null || dirty || blocking.length > 0} onClick={() => void run('approve_and_queue')}>
-            {busy === 'approve_and_queue' ? 'Approving…' : 'Approve and queue'}
-          </button>
-          <button type="button" className={buttonClass('secondary', 'sm')} disabled={busy !== null || dirty || blocking.length > 0} onClick={() => void run('approve')}>
-            {busy === 'approve' ? 'Approving…' : 'Approve only'}
-          </button>
-          </> : null}
-        <button type="button" className={buttonClass('secondary', 'sm')} disabled={busy !== null} onClick={() => void run('request_changes')}>
-          {busy === 'request_changes' ? 'Saving…' : 'Request changes'}
-        </button>
-      </div>
-      {!approved ? <ApprovalHelp libraryId={libraryId} dirty={dirty} blockers={blocking} imageHref={imageHref} onShowQa={onShowQa} /> : null}
-      {result ? <InlineResult tone={result.tone}>{result.text}</InlineResult> : null}
+      {buttons}
+      {help}
+      {outcome}
     </section>
   );
 }

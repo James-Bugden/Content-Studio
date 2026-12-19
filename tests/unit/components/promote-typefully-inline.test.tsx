@@ -22,13 +22,13 @@ function stub(panelData: unknown) {
 }
 const confirm = () => {
   render(<PromoteConfirm libraryId="SYN-L005" contentId={row.contentId} slotLabel="Thu 1 Oct" libraryRevision="a" scheduleRevision="b" />);
-  fireEvent.click(screen.getByRole('button', { name: /Confirm and write/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Schedule for/ }));
 };
 
 it('shows the slot summary and Create draft inline, keeping Open the schedule as a link', async () => {
   stub(slotData({ kind: 'no_match', row: { plannedAt: null }, searched: true }));
   confirm();
-  await screen.findByText(/Scheduled into 2026-10-01-MAIN-X/);
+  await screen.findByText(/Scheduled for Thu 1 Oct/);
   expect(await screen.findByText('X MAIN')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Create a planned draft in Typefully' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Link this draft/ })).toBeNull();
