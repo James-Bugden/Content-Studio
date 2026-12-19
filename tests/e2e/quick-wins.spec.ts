@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the ? button opens the shortcuts dialog, it is axe clean, and Escape closes it', async ({ page, isMobile }) => {
   test.skip(isMobile, 'The button is hidden on touch devices.');
-  await page.goto('/backlog');
+  await page.goto('/review');
   await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(dialog).toBeVisible();

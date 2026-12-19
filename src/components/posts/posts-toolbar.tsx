@@ -78,7 +78,7 @@ export function PostsToolbar({ themes, hasThemeNone }: { themes: string[]; hasTh
 
   return (
     <div role="search" aria-label="Filter posts" className="flex flex-wrap items-end gap-3">
-      <div className="flex min-w-60 flex-[1_1_16rem] flex-col gap-1">
+      <div className="flex min-w-[min(15rem,100%)] flex-[1_1_14rem] flex-col gap-1">
         <label htmlFor="posts-search" className="text-xs font-medium text-ink-soft">Search hook and copy</label>
         <input ref={input} id="posts-search" type="search" aria-keyshortcuts="/" value={text} maxLength={80} placeholder="Search this selection"
           onChange={(e) => setText(e.target.value)} className="min-h-11 rounded-md border border-line bg-card px-3 text-sm" />

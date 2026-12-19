@@ -66,16 +66,14 @@ export function PostsTable({ rows, lane, grouped, groupTotals, canEdit, pageOffs
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="relative">
-          <button type="button" aria-haspopup="true" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className={buttonClass('secondary')}>More</button>
-          {moreOpen ? (
-            <div role="group" aria-label="More table options" className="absolute right-0 z-20 mt-1 w-64 space-y-1 rounded-lg border border-line bg-card p-3 text-sm shadow-lg">
-              <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={showHooks} onChange={(e) => setShowHooks(e.target.checked)} /> Show hook columns</label>
-              {canEdit ? <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={bulk} onChange={(e) => setBulk(e.target.checked)} /> Bulk image actions</label> : null}
-            </div>
-          ) : null}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        {moreOpen ? (
+          <div role="group" aria-label="More table options" className="flex flex-wrap items-center gap-x-4 text-sm">
+            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={showHooks} onChange={(e) => setShowHooks(e.target.checked)} /> Show hook columns</label>
+            {canEdit ? <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={bulk} onChange={(e) => setBulk(e.target.checked)} /> Bulk image actions</label> : null}
+          </div>
+        ) : null}
+        <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className={buttonClass('secondary')}>More</button>
       </div>
       {selecting ? (
         <>

@@ -242,6 +242,7 @@ test('LIB-6: Previous / Next / Save & next walk the posts across pages, and noth
   await expect(panel.getByTestId('panel-position')).toHaveText(/^52 of \d+$/);
   expect(new URL(page.url()).searchParams.get('post')).not.toBe(onSecond);
   await panel.getByRole('button', { name: 'Previous' }).click();
+  await expect(panel.getByTestId('panel-position')).toHaveText(/^51 of \d+$/);
   await panel.getByRole('button', { name: 'Previous' }).click();
   await expect(page).toHaveURL(new RegExp(`post=${last}`));
   await expect(page).toHaveURL(/page=1/);
@@ -292,13 +293,16 @@ test('review shortcuts: / focuses search, J/K move posts, Esc closes, Ctrl+Enter
   await page.keyboard.press('j');
   await expect(page).toHaveURL(new RegExp(`post=${b}`));
   await expect(panel.getByTestId('panel-position')).toHaveText(/^2 of \d+$/);
+  // The new post puts the cursor in its copy; wait for that before moving focus, or it is stolen back.
+  await expect(copy).toBeFocused();
   await close.focus();
   await page.keyboard.press('k');
   await expect(page).toHaveURL(new RegExp(`post=${a}`));
-  await expect(copy).toBeVisible();
+  await expect(copy).toBeFocused();
   await copy.fill('A synthetic library draft');
   await copy.press('Control+Enter');
   await expect(page).toHaveURL(new RegExp(`post=${b}`));
+  await expect(copy).toBeFocused();
   await panel.getByRole('button', { name: 'Save & next' }).click();
   await expect(page).toHaveURL(new RegExp(`post=${c}`));
   await close.focus();

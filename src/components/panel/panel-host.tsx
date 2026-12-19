@@ -70,8 +70,10 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
       router.refresh();
     };
     window.addEventListener('cs:post-deleted', onDeleted);
-    window.addEventListener('cs:post-restored', refreshTotals);
-    return () => { window.removeEventListener('cs:post-deleted', onDeleted); window.removeEventListener('cs:post-restored', refreshTotals); };
+    // An undone delete brings the post back into the list behind the panel.
+    const onRestored = () => { refreshTotals(); if (pathname === '/review') router.refresh(); };
+    window.addEventListener('cs:post-restored', onRestored);
+    return () => { window.removeEventListener('cs:post-deleted', onDeleted); window.removeEventListener('cs:post-restored', onRestored); };
   }, [pathname, refreshTotals, router]);
 
   useEffect(() => {
