@@ -52,6 +52,8 @@ export async function loadEditor(repo: ContentRepository, drive: DriveGateway, l
     sheet: { revision: record.revision, draft: item.draftContent, hook: item.currentHook },
     pesto: item.pesto,
     hookAlternatives: item.hookAlternatives,
+    hookTemplate: item.hookTemplate.trim(),
+    hookScore: item.hookScore,
     pestoOptions: [...new Set(library.map((r) => r.value.pesto.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     markdown: read.ok
       ? {

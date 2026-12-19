@@ -7,7 +7,7 @@ import { newOperationId, postJson } from '@/lib/client/api';
 import { InlineResult } from '../inline-result';
 
 /** Human risk decisions use the same guarded field edit as the chosen hook. */
-export function ReviewChecks({ model, revision, disabled, onSaved }: { model: EditorModel; revision: string; disabled: boolean; onSaved: () => void }) {
+export function ReviewChecks({ model, revision, disabled, onSaved, bare = false }: { model: EditorModel; revision: string; disabled: boolean; onSaved: () => void; /** Inside the workspace's numbered Checks section: no box or heading of its own. */ bare?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef<{ key: string; id: string } | null>(null);
@@ -23,11 +23,11 @@ export function ReviewChecks({ model, revision, disabled, onSaved }: { model: Ed
     if (body.ok) { pending.current = null; onSaved(); }
     else setError(body.message || 'QA decision was not saved. Reload and try again.');
   }
-  return <section aria-label="Approval checks" className="space-y-3 rounded-lg border border-line p-3">
-    <h3 className="font-semibold">Approval checks</h3>
+  return <section aria-label="Approval checks" className={bare ? 'space-y-3' : 'space-y-3 rounded-lg border border-line p-3'}>
+    {bare ? null : <h3 className="font-semibold">Approval checks</h3>}
     {model.gates.blockers.filter(g => !/^(VISUAL_|SCREENSHOT_|REVIEW_PENDING|REVIEW_CHANGES_REQUESTED)/.test(g.code)).map((g, i) => <p key={`${g.code}-${i}`} className="text-base">{g.message} {g.nextAction}.</p>)}
     <div className="flex flex-wrap gap-3">
-      <label className="min-w-0 text-sm">Duplicate check<select className="mt-1 block min-h-11 rounded-md border border-line bg-card px-3 text-base" disabled={disabled || busy} value={model.qa?.duplicate ?? ''} onChange={e => void save('duplicateQa', e.target.value)}>
+      <label className={bare ? 'flex min-w-0 flex-wrap items-center gap-2 text-sm' : 'min-w-0 text-sm'}>Duplicate check<select className={`${bare ? '' : 'mt-1 block '}min-h-11 rounded-md border border-line bg-card px-3 text-base`} disabled={disabled || busy} value={model.qa?.duplicate ?? ''} onChange={e => void save('duplicateQa', e.target.value)}>
         <option value="" disabled>Choose a decision</option>{DUPLICATE_QA.map(v => <option key={v} value={v}>{v === 'PASS' ? 'No duplicate' : v === 'CHECK' ? 'Needs checking' : v === 'DUPLICATE' ? 'Confirmed duplicate' : 'Unchecked'}</option>)}
       </select></label>
     </div>

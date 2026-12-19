@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect } from 'react';
-import { useBacklogNavigation } from '../backlog/backlog-navigation';
+import { useBacklogNavigation, type BacklogNavigation } from '../backlog/backlog-navigation';
 import { POSTS_PAGE_SIZE } from '@/domain/posts-library';
 
 /**
@@ -9,7 +9,7 @@ import { POSTS_PAGE_SIZE } from '@/domain/posts-library';
  * and Save & next walk the posts in the order shown (including across pages, one
  * bounded request for the neighbouring page). Renders nothing.
  */
-export function PostsNavigation({ ids, page, totalPages, total, query }: { ids: string[]; page: number; totalPages: number; total: number; query: string }) {
+export function PostsNavigation({ ids, page, totalPages, total, query, queue }: { ids: string[]; page: number; totalPages: number; total: number; query: string; queue?: BacklogNavigation['queue'] }) {
   const { setNavigation } = useBacklogNavigation();
   const adjacent = useCallback(async (id: string, direction: -1 | 1) => {
     const index = ids.indexOf(id);
@@ -28,8 +28,8 @@ export function PostsNavigation({ ids, page, totalPages, total, query }: { ids: 
   }, [ids, page, totalPages, query]);
 
   useEffect(() => {
-    setNavigation({ ids, page, totalPages, total, pageSize: POSTS_PAGE_SIZE, privateSearch: false, adjacent });
+    setNavigation({ ids, page, totalPages, total, pageSize: POSTS_PAGE_SIZE, privateSearch: false, queue, adjacent });
     return () => setNavigation(null);
-  }, [ids, page, totalPages, total, adjacent, setNavigation]);
+  }, [ids, page, totalPages, total, adjacent, queue, setNavigation]);
   return null;
 }

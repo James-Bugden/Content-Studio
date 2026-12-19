@@ -28,7 +28,9 @@ const DONE: Record<Action, string> = {
 
 export type SaveFirst = () => Promise<{ ok: true; revision: string } | { ok: false; message: string }>;
 
-export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa, variant = 'section', saveFirst, getDirty }: {
+export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa, variant = 'section', saveFirst, getDirty, extra }: {
+  /** Another action that belongs in the same row (the panel's Skip). */
+  extra?: React.ReactNode;
   /** `band` is the row of buttons at the top of the panel; `section` is the boxed Review block. */
   variant?: 'section' | 'band';
   /** Saves unsaved edits through the editor's own guarded save and returns the new revision. Approve calls it first. */
@@ -101,6 +103,7 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
         <button type="button" data-shortcut="approve-and-queue" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title="Approve and queue (Ctrl or Cmd + Shift + Enter)" className={buttonClass('approve')} disabled={noEditsBlock} onClick={() => void run('approve_and_queue')}>
           {busy === 'approve_and_queue' ? 'Approving…' : 'Approve and queue'}
         </button>
+        {variant === 'band' ? <span className="text-xs text-ink-soft" data-testid="approve-shortcut-hint"><kbd className="rounded border border-line bg-paper px-1 font-sans">Ctrl</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Shift</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Enter</kbd></span> : null}
         <button type="button" className={buttonClass('secondary')} disabled={noEditsBlock} onClick={() => void run('approve')}>
           {busy === 'approve' ? 'Approving…' : 'Approve only'}
         </button>
@@ -108,12 +111,13 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
       <button type="button" className={buttonClass('secondary')} disabled={busy !== null} onClick={() => void run('request_changes')}>
         {busy === 'request_changes' ? 'Saving…' : 'Request changes'}
       </button>
+      {extra}
     </div>
   );
   const help = !approved ? <ApprovalHelp libraryId={libraryId} dirty={false} blockers={blocking} imageHref={imageHref} onShowQa={onShowQa} /> : null;
   const outcome = result ? <InlineResult tone={result.tone}>{result.text}</InlineResult> : null;
   if (variant === 'band') {
-    return <div className="mt-3 flex flex-col gap-2" data-review-actions="band">{buttons}{help}{outcome}</div>;
+    return <div className="mt-3 flex flex-col gap-2 min-[1280px]:mt-0" data-review-actions="band">{buttons}{help}{outcome}</div>;
   }
   return (
     <section aria-labelledby={`review-actions-${libraryId}`} className="flex flex-col gap-2 rounded-lg border border-line bg-card p-3">

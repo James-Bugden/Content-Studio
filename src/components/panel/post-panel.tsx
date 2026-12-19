@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { isAnyDirty, subscribeDirty, serverSnapshot } from '../dirty-store';
 import { useRouter } from 'next/navigation';
 import { slotLabel } from '@/domain/slot-label';
@@ -13,10 +14,15 @@ import { EditorWorkspace, type WorkspaceControl } from '../editor/editor-workspa
 import { ReviewActions } from '../review/review-actions';
 import { GuardedLink } from '../guarded-link';
 import { InlineResult } from '../inline-result';
-import { PromoteConfirm, ScheduledDone, type ScheduledInfo } from '../schedule/promote-confirm';
+import { ScheduledDone } from '../schedule/promote-confirm';
+import { TYPEFULLY_STATUSES, type TypefullyStatus } from '@/domain/enums';
+import type { SlotPanelData } from '@/domain/board';
+import { OpenPanelLink } from './open-panel-link';
+import { StepLine } from './step-line';
+import { FreeSlots, ScheduleBar, WhatHappensNext } from './after-approve';
+import { useScheduleFlow } from './schedule-flow';
 import { StateView } from '../state-view';
 import { GateChip } from '../status';
-import { PlatformPreview } from './platform-preview';
 import { ImageSection } from './image-section';
 import { PostThumb } from './post-thumb';
 
@@ -26,7 +32,7 @@ import { PostThumb } from './post-thumb';
  * (with English QA and hooks), the image, scheduling into a slot, and details.
  * Every write uses the same guarded APIs as the full pages.
  */
-type Tab = 'overview' | 'edit' | 'details';
+type Tab = 'edit' | 'details';
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; data: PostPanelData };
 type Transition = 'approve' | 'approve_and_queue' | 'queue' | 'unqueue' | 'skip' | 'request_changes' | 'reopen';
 type TransitionOutcome = { ok: true; card: ReviewCard } | { ok: false; code: string; message?: string; blockers?: Gate[] };
@@ -42,7 +48,14 @@ const DONE: Record<Transition, string> = {
   reopen: 'Reopened for review.',
 };
 
-export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
+const WIDE = '(min-width: 1280px)';
+const hasMedia = () => typeof window.matchMedia === 'function';
+const subscribeWide = (notify: () => void) => { if (!hasMedia()) return () => {}; const query = window.matchMedia(WIDE); query.addEventListener('change', notify); return () => query.removeEventListener('change', notify); };
+const isWide = () => hasMedia() && window.matchMedia(WIDE).matches;
+
+export function PostPanel({ libraryId, headerHost = null, onSaved, onSaveFailed }: {
+  /** Desktop: the host's header row, where the title, meta and tabs are shown (CS-100). */
+  headerHost?: HTMLElement | null;
   libraryId: string;
   /** A draft was saved; the panel host uses it for Save & next. */
   onSaved?: () => void;
@@ -50,6 +63,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
 }) {
   const dirty = useSyncExternalStore(subscribeDirty, isAnyDirty, serverSnapshot);
   const router = useRouter();
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [tab, setTab] = useState<Tab>('edit');
   const [busy, setBusy] = useState(false);
@@ -60,10 +74,10 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
   const control = useRef<WorkspaceControl>(null);
   /** Bumped when a change made outside the editor needs the editor to reload; a plain save never remounts it. */
   const [editorEpoch, setEditorEpoch] = useState(0);
-  /** Set once a slot is written, so the done message outlives the refresh that changes the Next band. */
-  const [scheduled, setScheduled] = useState<ScheduledInfo | null>(null);
   const scheduledRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (scheduled) scheduledRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [scheduled]);
+  /** The label of the slot the owner pressed the button for; the list changes under it once the slot is written. */
+  const [pressedLabel, setPressedLabel] = useState('');
+  const [writtenSlot, setWrittenSlot] = useState<string | null>(null);
   const slotOptionsRef = useRef<PostPanelData['slotOptions']>([]);
   useEffect(() => { slotOptionsRef.current = load.state === 'ok' ? load.data.slotOptions : []; }, [load]);
   const pickSlot = useCallback(async (contentId: string, fallback: string[] = []) => {
@@ -111,12 +125,51 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
     queueMicrotask(() => void refresh());
   }, [refresh]);
 
+  // The press that writes the slot and then creates the planned Typefully draft (CS-100). Both are existing guarded calls.
+  const okData = load.state === 'ok' ? load.data : null;
+  const selectedSlot = preview?.ok && okData ? okData.slotOptions.find((o) => o.contentId === preview.contentId) : undefined;
+  const selectedLabel = selectedSlot ? slotLabel(selectedSlot.isoDate, selectedSlot.time) : '';
+  const flow = useScheduleFlow({
+    target: preview?.ok ? { libraryId, contentId: preview.contentId, expectedLibraryRevision: preview.libraryRevision, expectedScheduleRevision: preview.scheduleRevision } : null,
+    slotLabel: selectedLabel,
+    onSlotWritten: useCallback((contentId: string) => { setWrittenSlot(contentId); router.refresh(); void refresh(); }, [router, refresh]),
+  });
+  const flowPhase = flow.state.phase;
+  useEffect(() => { if (flowPhase === 'slot_failed') queueMicrotask(() => void refresh()); }, [flowPhase, refresh]);
+  useEffect(() => { if (flowPhase === 'done' || flowPhase === 'draft_attention') scheduledRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [flowPhase]);
+
+  // What Typefully says about the slot this post sits in, for the five-step line.
+  const slotContentId = okData ? okData.summary.scheduledAs[0] ?? writtenSlot : null;
+  const scheduledKey = okData?.summary.scheduledAs.join('|') ?? '';
+  const cardRevision = okData?.card.revision ?? '';
+  const [slotInfo, setSlotInfo] = useState<{ contentId: string; status: TypefullyStatus | null; chineseNeeded: boolean } | null>(null);
+  useEffect(() => {
+    if (!slotContentId) return;
+    let live = true;
+    void (async () => {
+      const res = await fetch(`/api/panel/slot/${encodeURIComponent(slotContentId)}`, { credentials: 'same-origin' }).catch(() => null);
+      const body = await res?.json().catch(() => null) as { ok: boolean; data?: SlotPanelData } | null;
+      if (!live) return;
+      if (!res?.ok || !body?.ok || !body.data) { setSlotInfo({ contentId: slotContentId, status: null, chineseNeeded: false }); return; }
+      const raw = body.data.typefully?.row.typefullyStatus ?? '';
+      const status = (TYPEFULLY_STATUSES as readonly string[]).includes(raw) ? raw as TypefullyStatus : null;
+      setSlotInfo({ contentId: slotContentId, status, chineseNeeded: ['translate', 'update_chinese', 'review_chinese'].includes(body.data.slot?.step.kind ?? '') });
+    })();
+    return () => { live = false; };
+  }, [slotContentId, flowPhase, scheduledKey, cardRevision]);
+
   if (load.state === 'loading') return <StateView kind="loading" title="Loading the post" />;
   if (load.state === 'error') return <StateView kind="provider_error" title="Could not open this post" detail={load.message} />;
   const { data } = load;
   const { summary, card, model, canEdit } = data;
   const step = summary.step;
-  const previewSlot = preview?.ok ? data.slotOptions.find((o) => o.contentId === preview.contentId) : undefined;
+  const slotted = Boolean(slotContentId);
+  const stepInfo = slotInfo && slotInfo.contentId === slotContentId ? slotInfo : null;
+  const approved = card.reviewStatus === 'Approved' || slotted;
+  const scheduling = step.kind === 'schedule' && canEdit && !slotted;
+  const flowActive = flowPhase !== 'idle';
+  const reopenable = card.reviewStatus === 'Skipped' || card.reviewStatus === 'Changes Requested';
+  const showScheduleBar = (scheduling || flowActive) && flowPhase !== 'done' && flowPhase !== 'draft_attention';
 
   async function transition(action: Transition) {
     if (dirty) { setResult({ tone: 'warning', text: 'Save or undo the draft before changing its review status.' }); return; }
@@ -139,33 +192,65 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
 
   const draft = model.markdown.state === 'ok' ? model.markdown.body : model.sheet.draft;
   const firstLine = draft.split('\n').find((line) => line.trim())?.trim() ?? '';
+  const meta = [summary.platform, data.theme || 'No theme', `${summary.reviewStatus}${summary.scheduledAs.length ? ' · scheduled' : ''}`].join(' · ');
+  const stepNotes = stepInfo?.chineseNeeded && slotContentId
+    ? { draft: <>Needs the Chinese Threads version first. <OpenPanelLink target={{ slot: slotContentId }} className="underline">Open it</OpenPanelLink></> }
+    : {};
 
-  return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-start gap-3">
+  const header = (
+    <header className="flex items-start gap-3 min-[1280px]:items-center">
         <PostThumb thumb={summary.thumb} size="sm" showLabel={false} />
         <div className="min-w-0 flex-1">
           <h2 id="panel-title" className="text-lg font-semibold first-letter:uppercase">
             {summary.title || summary.libraryId}
           </h2>
-          <p className="text-sm text-ink-soft">
-            {summary.platform} · {summary.reviewStatus}
-            {summary.scheduledAs.length ? ` · scheduled` : ''}
-          </p>
+          <p className="text-sm text-ink-soft" data-testid="panel-meta">{meta}</p>
         </div>
-      </header>
+      <div role="tablist" aria-label="Post views" className="flex shrink-0 gap-1 self-end">
+        {(['edit', 'details'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            type="button"
+            aria-selected={tab === t}
+            onClick={() => { if (dirty && tab === 'edit' && t !== 'edit') setResult({ tone: 'warning', text: 'Save or undo the draft before changing views.' }); else setTab(t); }}
+            className={`min-h-11 px-3 text-sm ${tab === t ? 'border-b-2 border-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}
+          >
+            {t === 'edit' ? 'Edit' : 'Details'}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
 
-      <section aria-label="Next step" className={`rounded-lg border p-3 ${step.urgency === 'now' ? 'border-block bg-block-soft' : 'border-line bg-card'}`}>
-        <p className="text-sm">
+  return (
+    <div className="flex flex-col gap-3">
+      {wide && headerHost ? createPortal(header, headerHost) : wide ? null : header}
+
+      <section aria-label="Next step" className={`rounded-lg border p-3 min-[1280px]:flex min-[1280px]:flex-wrap min-[1280px]:items-center min-[1280px]:gap-x-4 min-[1280px]:py-2 ${step.urgency === 'now' ? 'border-block bg-block-soft' : 'border-line bg-card'}`}>
+        {showScheduleBar ? null : <p className="text-sm">
           <span className="rounded bg-primary-soft px-1.5 py-0.5 text-xs font-semibold text-primary">Next</span>{' '}
           <strong>
             {step.action}
           </strong>
           <span className="text-ink-soft">: {step.why}</span>
-        </p>
-        {canEdit ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {step.kind === 'review' ? <button type="button" className={buttonClass()} disabled={busy || dirty} onClick={() => void transition('skip')}>Skip</button> : null}
+        </p>}
+        {showScheduleBar ? <p className="text-sm"><span className="rounded bg-primary-soft px-1.5 py-0.5 text-xs font-semibold text-primary">Next</span></p> : null}
+        {showScheduleBar ? (
+          <ScheduleBar
+            platform={summary.platform}
+            slotLabel={selectedLabel || null}
+            hasSlots={data.slotOptions.length > 0}
+            preview={Boolean(preview?.ok && selectedSlot)}
+            previewProblem={preview && !preview.ok ? preview.problems?.join(' ') || preview.message || 'This slot cannot be used.' : null}
+            dirty={dirty}
+            flow={flow.state}
+            onPress={() => { setPressedLabel(selectedLabel); void flow.press(); }}
+            onRetry={() => void flow.press()}
+          />
+        ) : null}
+        {canEdit && step.kind !== 'review' && (!showScheduleBar || reopenable) ? (
+          <div className="mt-3 flex flex-wrap gap-2 min-[1280px]:mt-0">
             {step.kind === 'queue' ? <button type="button" className={buttonClass('primary')} disabled={busy || dirty} onClick={() => void transition('queue')}>Queue for scheduling</button> : null}
             {step.kind === 'fix_copy' || step.kind === 'decide_duplicate' ? (
               <button type="button" className={buttonClass('primary')} onClick={() => setTab('edit')}>
@@ -181,12 +266,13 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
               </button>
             ) : null}
           </div>
-        ) : (
-          <p className="mt-2 text-xs text-ink-soft">Read-only access.</p>
-        )}
-        {canEdit && step.kind === 'review' ? (
+        ) : null}
+        {!canEdit ? <p className="mt-2 text-xs text-ink-soft">Read-only access.</p> : null}
+        {canEdit ? (
           <ReviewActions
+            key={`${card.reviewStatus}:${card.revision}`}
             variant="band"
+            extra={step.kind === 'review' ? <button type="button" className={buttonClass()} disabled={busy || dirty} onClick={() => void transition('skip')}>Skip</button> : undefined}
             imageHref="#panel-image"
             onShowQa={() => { const more = document.querySelector<HTMLDetailsElement>('details[data-more-checks]'); if (more) { more.open = true; more.scrollIntoView({ block: 'nearest' }); } }}
             libraryId={libraryId}
@@ -207,88 +293,40 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
           />
         ) : null}
         {result ? (
-          <div className="mt-3">
+          <div className="mt-3 min-[1280px]:mt-0 min-[1280px]:basis-full">
             <InlineResult tone={result.tone}>{result.text}</InlineResult>
           </div>
         ) : null}
       </section>
 
-      {scheduled ? (
+      {approved ? (
+        <section aria-label="After approval" className="rounded-lg border border-line bg-card p-3">
+          <StepLine input={{ approved: card.reviewStatus === 'Approved' || slotted, slotted, typefully: stepInfo?.status ?? null }} notes={stepNotes} />
+        </section>
+      ) : null}
+
+      {flow.state.phase === 'done' || flow.state.phase === 'draft_attention' ? (
         <section aria-label="Scheduled" ref={scheduledRef} className="rounded-lg border border-line bg-card p-3">
-          <ScheduledDone info={scheduled} />
+          {flow.state.phase === 'draft_attention' ? <div className="mb-3"><InlineResult tone="warning">The slot is saved. The Typefully draft needs a decision first: {flow.state.reason}</InlineResult></div> : null}
+          <ScheduledDone info={{ contentId: flow.state.contentId, slotLabel: pressedLabel || selectedLabel, platform: summary.platform, replayed: flow.state.phase === 'done' && flow.state.draft !== 'created' }} />
         </section>
       ) : null}
 
-      {step.kind === 'schedule' && canEdit && !scheduled ? (
-        <section aria-labelledby="slots-h" className="rounded-lg border border-line bg-card p-3">
-          <h3 id="slots-h" className="font-semibold">
-            Pick a slot
-          </h3>
-          {data.slotOptions.length === 0 ? (
-            <p className="mt-1 text-sm text-ink-soft">No open {summary.platform} slots in the next three weeks.</p>
-          ) : (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {data.slotOptions.map((o) => (
-                <li key={o.contentId}>
-                  <button type="button" aria-pressed={Boolean(preview?.ok && preview.contentId === o.contentId)} className={buttonClass(preview && preview.ok && preview.contentId === o.contentId ? 'primary' : 'secondary')} onClick={() => void pickSlot(o.contentId)}>
-                    {slotLabel(o.isoDate, o.time)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.slotOptions.length > 0 ? <div className="mt-3 flex min-h-60 flex-col gap-3">
-          {preview?.ok && previewWarning ? <InlineResult tone="warning">{previewWarning}</InlineResult> : null}
-          {preview ? (
-            preview.ok ? (
-              <div className="flex flex-col gap-3">
-                {previewSlot ? (
-                  <div className="text-sm" data-schedule-summary>
-                    <p className="font-medium">{slotLabel(previewSlot.isoDate, previewSlot.time)} · {summary.platform}</p>
-                    <p className="copy line-clamp-2 text-ink-soft">{firstLine || '(no text yet)'}</p>
-                  </div>
-                ) : null}
-                {previewSlot ? <PromoteConfirm key={`${preview.contentId}-${preview.libraryRevision}-${preview.scheduleRevision}`} slotLabel={slotLabel(previewSlot.isoDate, previewSlot.time)} platform={summary.platform} libraryId={libraryId} contentId={preview.contentId} libraryRevision={preview.libraryRevision} scheduleRevision={preview.scheduleRevision} onScheduled={(info) => { setScheduled(info); router.refresh(); void refresh(); }} /> : null}
-              </div>
-            ) : (
-              <InlineResult tone="warning">{preview.problems?.join(' ') || preview.message || 'This slot cannot be used.'}</InlineResult>
-            )
-          ) : <StateView kind="loading" title="Loading the preview" />}
-          </div> : null}
-        </section>
-      ) : null}
-
-      <div role="tablist" aria-label="Post views" className="flex gap-1 border-b border-line">
-        {(['overview', 'edit', 'details'] as const).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            type="button"
-            aria-selected={tab === t}
-            onClick={() => { if (dirty && tab === 'edit' && t !== 'edit') setResult({ tone: 'warning', text: 'Save or undo the draft before changing views.' }); else setTab(t); }}
-            className={`min-h-11 px-3 text-sm ${tab === t ? 'border-b-2 border-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}
-          >
-            {t === 'overview' ? 'Preview' : t === 'edit' ? 'Edit' : 'Details'}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'overview' ? (
-        <div role="tabpanel" aria-label="Preview" className="flex flex-col gap-3">
-          <PlatformPreview platform={summary.platform} text={draft} thumb={summary.thumb} />
-          <div className="flex items-center gap-3">
-            <PostThumb thumb={summary.thumb} size="sm" />
-            <GuardedLink href={`/visuals/${encodeURIComponent(libraryId)}`} className="text-sm underline">
-              Open the image studio
-            </GuardedLink>
+      {scheduling || (flowActive && flowPhase !== 'done' && flowPhase !== 'draft_attention' && flowPhase !== 'draft_failed') ? (
+        <div className="grid gap-3 min-[1280px]:grid-cols-2">
+          <div className="flex flex-col gap-3">
+            <FreeSlots platform={summary.platform} slots={data.slotOptions} selected={preview?.ok ? preview.contentId : null} disabled={flowPhase === 'working'} onPick={(id) => void pickSlot(id)} />
+            {preview?.ok && previewWarning ? <InlineResult tone="warning">{previewWarning}</InlineResult> : null}
+            {previewSlot(preview, data) ? <p className="copy line-clamp-2 text-sm text-ink-soft" data-schedule-summary>{slotLabel(previewSlot(preview, data)!.isoDate, previewSlot(preview, data)!.time)} · {summary.platform} · {firstLine || '(no text yet)'}</p> : null}
           </div>
+          <WhatHappensNext />
         </div>
       ) : null}
 
       {tab === 'edit' ? (
         <div role="tabpanel" aria-label="Edit">
-          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} autoFocus={editorEpoch === 0} reviewActions={step.kind !== 'review'} inlineImage
-            imageSection={({ checkHost, decisionShown }) => <ImageSection bare libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />}
+          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} autoFocus={editorEpoch === 0} inlineImage workspace
+            imageSection={({ checkHost, decisionShown }) => <ImageSection bare collapsible libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />}
             onSaved={() => { void refresh().then(() => { setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved.' }); onSaved?.(); }); }}
             onSaveFailed={onSaveFailed}
             onChanged={() => void refresh()}
@@ -325,4 +363,8 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
       ) : null}
     </div>
   );
+}
+
+function previewSlot(preview: Preview | null, data: PostPanelData) {
+  return preview?.ok ? data.slotOptions.find((o) => o.contentId === preview.contentId) : undefined;
 }

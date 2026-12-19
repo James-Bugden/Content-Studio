@@ -40,13 +40,14 @@ test('image judgement and reason can be changed inline, including at phone width
   await expect(image.getByRole('heading', { name: 'Image', exact: true })).toBeVisible();
   await image.getByRole('button', { name: 'Needs an image', exact: true }).click();
   await expect(image.getByRole('button', { name: 'Complete image brief' })).toBeVisible();
+  // CS-100: the reason is edited under "Image decision, brief and review", one click away.
+  await image.locator('summary').filter({ hasText: 'Image decision, brief and review' }).click();
   await image.getByRole('textbox', { name: 'Image reason', exact: true }).fill('Compare the two options visually.');
   await image.getByRole('button', { name: 'Save image reason', exact: true }).click();
   await expect(image.getByText('Compare the two options visually.', { exact: true })).toBeVisible();
   await image.getByRole('button', { name: 'Edit image brief', exact: true }).click();
   await expect(image.getByLabel('ASCII plan', { exact: true })).toBeVisible();
-  await image.locator('summary').filter({ hasText: 'Image decision, brief and review' }).click();
-  await image.getByRole('button', { name: 'Mark no image', exact: true }).click();
+  await image.getByRole('button', { name: 'Text only', exact: true }).click();
   await expect(image.getByText('No image needed', { exact: true })).toBeVisible();
   await expect(image.getByText('Compare the two options visually.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/review\?post=SYN-L008/);
@@ -80,7 +81,7 @@ test('collapsing image controls preserves an unsaved brief and blocks conflictin
   await lesson.fill('Synthetic unsaved visual lesson.');
   const summary = image.locator('summary').filter({ hasText: 'Image decision, brief and review' });
   await summary.click();
-  await expect(image.getByRole('button', { name: 'Mark no image', exact: true })).toBeDisabled();
+  await expect(image.getByRole('button', { name: 'Text only', exact: true })).toBeDisabled();
   await image.getByRole('button', { name: 'Continue editing', exact: true }).click();
   await expect(lesson).toHaveValue('Synthetic unsaved visual lesson.');
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ErrorCode } from '@/domain/errors';
 import { fingerprint } from '@/domain/hash';
 import type { HookAlternative } from '@/domain/hook-frameworks';
@@ -32,7 +33,12 @@ type DecideResponse = { ok: true; item: { revision: string } } | { ok: false; co
 
 const PARTS: AiPart[] = ['qa', 'hooks', 'image'];
 
-export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, onUseHook, onDecided, onRevision, onQaResult }: {
+export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, onUseHook, onDecided, onRevision, onQaResult, compact = false, buttonHost = null, onDetails }: {
+  /** Workspace layout: the button goes to the toolbar (`buttonHost`) and the results become one line of chips with Details (CS-100). */
+  compact?: boolean;
+  buttonHost?: HTMLElement | null;
+  /** Details was opened; the host can open the full English check. */
+  onDetails?: () => void;
   libraryId: string;
   text: string;
   canEdit: boolean;
@@ -56,6 +62,7 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
   const [recorded, setRecorded] = useState<Recorded>({ kind: 'idle' });
   const [hooks, setHooks] = useState<HookAlternative[]>([]);
   const [failures, setFailures] = useState<Failure[]>([]);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   /** The exact text the shown results are about. */
   const [checkedText, setCheckedText] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -132,55 +139,80 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
   const running = phase.kind === 'running';
   // Earlier results stay visible after an edit or a save; they are only marked as out of date.
   const outOfDate = checkedText !== null && checkedText !== text && (qa !== null || image !== null || hooks.length > 0);
+  const runButton = canEdit ? (
+    running ? (
+      <button type="button" className={buttonClass()} onClick={cancel}>Cancel</button>
+    ) : (
+      <button type="button" className={buttonClass('secondary')} disabled={text.trim() === ''} onClick={() => void run()}>
+        <span aria-hidden="true">✧</span> Check with AI
+      </button>
+    )
+  ) : null;
+  const runningNote = running ? <p role="status" className="inline-flex items-center gap-2 text-sm"><span aria-hidden="true" className="size-3 rounded-full border-2 border-ink border-t-transparent motion-safe:animate-spin" />Checking {pending.map((p) => AI_PART_LABEL[p].toLowerCase()).join(', ') || 'results'}…</p> : null;
+  const imageLine = image ? (
+    <p role="status" className="min-w-0 text-sm" data-image-verdict={image.verdict}>
+      <strong>{image.verdict === 'needs_image' ? 'Needs an image' : 'No image needed'}</strong>
+      {' · '}{image.reason}
+      {recorded.kind === 'saved' ? <span className="text-ink-soft"> {recorded.label === 'sketch options' ? 'Sketch options saved.' : `Recorded as ${recorded.label}.`}</span> : null}
+      {image.options.length > 0 ? <> <a href="#panel-image" className="underline">{image.options.length === 1 ? '1 sketch option' : `${image.options.length} sketch options`} in Image</a></> : null}
+      {recorded.kind === 'skipped' ? <span className="text-ink-soft"> Save the draft to record it.</span> : null}
+      {recorded.kind === 'failed' ? <span className="font-semibold text-block"> Not recorded.</span> : null}
+    </p>
+  ) : null;
+  const hookList = hooks.length > 0 ? (
+    <ol className="flex w-full min-w-0 flex-col gap-2" aria-label="Hook options">
+      {hooks.map((h, i) => (
+        <li key={`${i}-${h.text}`} className="flex min-w-0 items-start gap-3 rounded-md border border-line bg-card p-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="flex min-w-0 items-baseline gap-1.5 text-xs text-ink-soft"><span className="shrink-0 font-semibold tabular-nums text-ink">{h.total}/10</span><span className="break-words">{h.template}</span></p>
+            <p className="copy break-words text-sm">{h.text}</p>
+          </div>
+          {canEdit ? <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => onUseHook(h.text)} aria-label={`Use hook option ${i + 1}`}>Use this</button> : null}
+        </li>
+      ))}
+    </ol>
+  ) : null;
+  const failureViews = failures.map((f) => <div key={f.part} className="w-full"><AiErrorView code={f.code} what={AI_PART_LABEL[f.part]} onRetry={canEdit ? () => void run() : undefined} /></div>);
+
+  if (compact) {
+    const anyResult = qa !== null || image !== null || hooks.length > 0;
+    const best = hooks.reduce((m, h) => Math.max(m, h.total), 0);
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-2" data-ai-line>
+        {buttonHost && runButton ? createPortal(runButton, buttonHost) : runButton}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          <span className="font-semibold">AI check</span>
+          {runningNote}
+          {!running && phase.kind === 'cancelled' ? <span role="status">Cancelled.</span> : null}
+          {!running && !anyResult && phase.kind !== 'cancelled' ? <span className="text-ink-soft">Not run yet.</span> : null}
+          {outOfDate ? <span role="status" className="font-semibold" data-ai-out-of-date>Out of date. Check again.</span> : null}
+          {qa ? <QaChips proposal={qa} compact /> : null}
+          {image ? <span className="inline-flex flex-wrap items-center gap-1.5" data-image-chip={image.verdict}><strong>Image</strong><span className="rounded-sm border border-line px-1.5 text-xs font-semibold">{image.verdict === 'needs_image' ? 'Needs an image' : 'No image needed'}</span></span> : null}
+          {hooks.length > 0 ? <span className="inline-flex flex-wrap items-center gap-1.5"><strong>Hook</strong><span className="rounded-sm border border-line px-1.5 text-xs font-semibold">{hooks.length} options, best {best}/10</span></span> : null}
+          {failures.length > 0 ? <span className="font-semibold text-block">{failures.length === 1 ? '1 check failed' : `${failures.length} checks failed`}</span> : null}
+          {anyResult || failures.length > 0 ? <button type="button" className="inline-flex min-h-11 items-center underline" aria-expanded={detailsOpen} onClick={() => { const next = !detailsOpen; setDetailsOpen(next); if (next) onDetails?.(); }}>Details</button> : null}
+        </div>
+        {detailsOpen ? <div className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-card p-3" data-ai-details>{imageLine}{hookList}{failureViews}</div> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex w-full min-w-0 flex-col items-start gap-2">
-      {canEdit ? (
-        running ? (
-          <button type="button" className={buttonClass()} onClick={cancel}>Cancel</button>
-        ) : (
-          <button type="button" className={buttonClass('secondary')} disabled={text.trim() === ''} onClick={() => void run()}>
-            <span aria-hidden="true">✧</span> Check with AI
-          </button>
-        )
-      ) : null}
-      {running ? <p role="status" className="inline-flex items-center gap-2 text-sm"><span aria-hidden="true" className="size-3 rounded-full border-2 border-ink border-t-transparent motion-safe:animate-spin" />Checking {pending.map((p) => AI_PART_LABEL[p].toLowerCase()).join(', ') || 'results'}…</p> : null}
+      {runButton}
+      {runningNote}
       {phase.kind === 'cancelled' ? <p role="status" className="text-sm">Cancelled.</p> : null}
 
       {outOfDate ? <p role="status" className="text-sm font-semibold" data-ai-out-of-date>Out of date. Check again.</p> : null}
       {qa ? <QaChips proposal={qa} /> : null}
-
-      {image ? (
-        <p role="status" className="min-w-0 text-sm" data-image-verdict={image.verdict}>
-          <strong>{image.verdict === 'needs_image' ? 'Needs an image' : 'No image needed'}</strong>
-          {' · '}{image.reason}
-          {recorded.kind === 'saved' ? <span className="text-ink-soft"> {recorded.label === 'sketch options' ? 'Sketch options saved.' : `Recorded as ${recorded.label}.`}</span> : null}
-          {image.options.length > 0 ? <> <a href="#panel-image" className="underline">{image.options.length === 1 ? '1 sketch option' : `${image.options.length} sketch options`} in Image</a></> : null}
-          {recorded.kind === 'skipped' ? <span className="text-ink-soft"> Save the draft to record it.</span> : null}
-          {recorded.kind === 'failed' ? <span className="font-semibold text-block"> Not recorded.</span> : null}
-        </p>
-      ) : null}
-
-      {hooks.length > 0 ? (
-        <ol className="flex w-full min-w-0 flex-col gap-2" aria-label="Hook options">
-          {hooks.map((h, i) => (
-            <li key={`${i}-${h.text}`} className="flex min-w-0 items-start gap-3 rounded-md border border-line bg-card p-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="flex min-w-0 items-baseline gap-1.5 text-xs text-ink-soft"><span className="shrink-0 font-semibold tabular-nums text-ink">{h.total}/10</span><span className="break-words">{h.template}</span></p>
-                <p className="copy break-words text-sm">{h.text}</p>
-              </div>
-              {canEdit ? <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => onUseHook(h.text)} aria-label={`Use hook option ${i + 1}`}>Use this</button> : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-
-      {failures.map((f) => <div key={f.part} className="w-full"><AiErrorView code={f.code} what={AI_PART_LABEL[f.part]} onRetry={canEdit ? () => void run() : undefined} /></div>)}
+      {imageLine}
+      {hookList}
+      {failureViews}
     </div>
   );
 }
 
 /** English check result as chips; the findings themselves are in the English check panel. */
-function QaChips({ proposal }: { proposal: QaProposal }) {
+function QaChips({ proposal, compact = false }: { proposal: QaProposal; compact?: boolean }) {
   const count = (s: 'must' | 'should' | 'consider') => proposal.findings.filter((f) => f.severity === s).length;
   const chips = ([['must', 'must fix'], ['should', 'should fix'], ['consider', 'to consider']] as const).filter(([s]) => count(s) > 0);
   return (
@@ -188,7 +220,7 @@ function QaChips({ proposal }: { proposal: QaProposal }) {
       <strong>English</strong>
       {chips.length === 0 ? <span className="rounded-sm border border-line px-1.5 text-xs font-semibold">No issues</span>
         : chips.map(([s, label]) => <span key={s} className={`rounded-sm border px-1.5 text-xs font-semibold ${s === 'must' ? 'border-block text-block' : 'border-line'}`}>{count(s)} {label}</span>)}
-      {chips.length > 0 ? <span className="text-ink-soft">Details in English check.</span> : null}
+      {chips.length > 0 && !compact ? <span className="text-ink-soft">Details in English check.</span> : null}
     </p>
   );
 }

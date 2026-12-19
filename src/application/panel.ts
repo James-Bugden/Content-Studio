@@ -42,6 +42,7 @@ export async function loadPostPanel(services: Services, actor: Actor, libraryId:
     summary,
     ns: shortHash(`recovery:${actor.sub}:${actor.role}`),
     canEdit: actor.role === 'owner',
+    theme: record.value.sourceTheme.trim(),
   };
 }
 

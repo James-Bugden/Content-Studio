@@ -9,6 +9,7 @@ import { QueuePanel } from './queue-panel';
 import { panelHref } from './open-panel-link';
 import { BacklogPostPanel } from './backlog-post-panel';
 import { SlotPanel } from './slot-panel';
+import { QueueColumn } from './queue-column';
 import { useBacklogNavigation } from '../backlog/backlog-navigation';
 import { classifyShortcut, enabledButton, ensurePanelFocus, listPostIds, neighbour } from './shortcuts';
 import { isTypingTarget } from '../keyboard';
@@ -41,6 +42,8 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const navigationEpoch = useRef(0);
   const { navigation, setSearch, setSearchPage, setResult, refreshTotals } = useBacklogNavigation();
   const [moving, setMoving] = useState(false);
+  /** Where the post's title, meta and tabs go on desktop: the one header row (CS-100). */
+  const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
   const [navigationError, setNavigationError] = useState('');
   const [failedDirection, setFailedDirection] = useState<-1 | 1>(1);
   const { guard, dialog } = useLeaveConfirmation();
@@ -189,6 +192,17 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
     });
   }
 
+  /** The queue column opens a post of the library's open page, through the same guard as Previous / Next. */
+  function openFromQueue(id: string) {
+    if (!libraryNav || moving) return;
+    guard(() => {
+      navigationEpoch.current += 1;
+      setNavigationError('');
+      const next = new URLSearchParams(params.toString());
+      window.history.replaceState(null, '', panelHref(pathname, next, { post: id }));
+    });
+  }
+
   /**
    * Save and next (CS-047): saves the open draft when it has changes, then moves
    * to the next post in the current sort and filters. With nothing to save it
@@ -281,12 +295,13 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className={`m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-white p-0 text-ink backdrop:bg-ink/30 ${post ? 'sm:w-[min(70rem,calc(100vw-4rem))]' : 'sm:w-[min(44rem,100vw)]'}`}
+        className={`m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-white p-0 text-ink backdrop:bg-ink/30 ${post ? 'sm:w-[min(70rem,calc(100vw-4rem))] min-[1280px]:w-[calc(100vw-3rem)]!' : 'sm:w-[min(44rem,100vw)]'}`}
       >
         {open ? (
           <div className="flex h-full flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-4 py-2">
-              <p className="text-xs font-semibold tracking-wide text-ink-soft">{post ? 'Post' : slot ? 'Schedule slot' : 'Backlog idea'}</p>
+              <p className="text-xs font-semibold tracking-wide text-ink-soft min-[1280px]:sr-only">{post ? 'Post' : slot ? 'Schedule slot' : 'Backlog idea'}</p>
+              {post && pathname !== '/backlog' ? <div ref={setHeaderHost} className="hidden min-w-0 flex-1 min-[1280px]:block" data-panel-header-host /> : null}
               {post ? <nav aria-label="Move between posts" className="ml-auto flex items-center gap-2 text-sm">
                 {libraryNav && position ? <span data-testid="panel-position" className="tabular-nums text-ink-soft">{position}</span> : null}
                 <button type="button" aria-keyshortcuts="K ArrowUp" title="Previous post (K or ↑)" disabled={!hasPrevious || moving} onClick={() => moveTo(-1)} className="min-h-11 rounded border border-line px-2 disabled:opacity-40">Previous</button>
@@ -301,11 +316,14 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
             </div>
             {moving ? <StateView kind="loading" title="Loading adjacent post…" /> : null}
             {navigationError ? <InlineResult tone="error">{navigationError} <button type="button" className="min-h-11 font-semibold underline" onClick={() => moveTo(failedDirection)}>Try again</button></InlineResult> : null}
-            <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:outline-none">
+            <div className="flex min-h-0 flex-1">
+            {post && libraryNav?.queue && index >= 0 ? <QueueColumn queue={libraryNav.queue} current={post} position={position} onOpen={openFromQueue} disabled={moving} /> : null}
+            <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:outline-none">
               {post && pathname === '/backlog' ? <BacklogPostPanel key={post} libraryId={post} nextId={nextOnPage} position={position} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
-              {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
+              {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} headerHost={headerHost} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
               {slot ? <SlotPanel key={slot} contentId={slot} /> : null}
               {queue ? <QueuePanel key={queue} libraryId={queue} /> : null}
+            </div>
             </div>
           </div>
         ) : null}

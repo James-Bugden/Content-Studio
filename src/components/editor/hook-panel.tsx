@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ErrorCode } from '@/domain/errors';
 import { fingerprint } from '@/domain/hash';
 import type { HookAlternative, HookScores } from '@/domain/hook-frameworks';
@@ -65,10 +66,14 @@ export type HookPanelProps = {
    * with the draft by one Save). Nothing is written to the server by choosing.
    */
   onUseHook?: (hook: string) => void;
+  /** Inside the workspace's numbered Hook section: no box or heading, and the trigger reads "Suggest three more" (CS-100). */
+  embedded?: boolean;
+  /** Embedded only: where the "Suggest three more" button goes (the section's heading row). */
+  buttonHost?: HTMLElement | null;
 };
 
 export function HookPanel(props: HookPanelProps) {
-  const { libraryId, currentHook, text, dirty, markdownOk, sheetRevision, sectionHash, canEdit, onChanged, onUseHook, contentStore = 'Content Studio' } = props;
+  const { libraryId, currentHook, text, dirty, markdownOk, sheetRevision, sectionHash, canEdit, onChanged, onUseHook, contentStore = 'Content Studio', embedded = false, buttonHost = null } = props;
   const headingId = useId();
   const groupName = useId();
   const [gen, setGen] = useState<Gen>({ kind: 'idle' });
@@ -180,24 +185,27 @@ export function HookPanel(props: HookPanelProps) {
   const blockedReason = onUseHook ? null : keepBlockedReason;
   const busy = sel.kind === 'saving';
 
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold">
-          Hook review
-        </h2>
-        {canEdit ? (
+  const trigger = canEdit ? (
           gen.kind === 'loading' ? (
             <button type="button" className={buttonClass()} onClick={cancel}>
               Cancel
             </button>
           ) : (
             <button type="button" className={buttonClass()} onClick={() => void generate()} disabled={text.trim() === '' || busy}>
-              {proposal ? 'Suggest three new hooks' : 'Suggest three hooks'}
+              {embedded ? 'Suggest three more' : proposal ? 'Suggest three new hooks' : 'Suggest three hooks'}
             </button>
           )
-        ) : null}
-      </div>
+        ) : null;
+
+  return (
+    <section aria-label={embedded ? 'Hook suggestions' : undefined} aria-labelledby={embedded ? undefined : headingId} className={embedded ? 'flex flex-col gap-3' : 'flex flex-col gap-3 rounded-lg border border-line bg-card p-4'}>
+      {embedded && buttonHost ? null : <div className="flex flex-wrap items-center justify-between gap-2">
+        {embedded ? null : <h2 id={headingId} className="text-lg font-semibold">
+          Hook review
+        </h2>}
+        {trigger}
+      </div>}
+      {embedded && buttonHost && trigger ? createPortal(trigger, buttonHost) : null}
       {!canEdit ? <p className="text-sm text-ink-soft">Read-only access.</p> : null}
 
       {gen.kind === 'loading' ? <StateView kind="loading" title="Writing three hook options" detail="Nothing is written while this runs." nextStep={null} /> : null}
@@ -224,7 +232,7 @@ export function HookPanel(props: HookPanelProps) {
 
       <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="sr-only">Choose a hook</legend>
-        <label className={`flex min-w-0 gap-3 rounded-md border p-3 text-sm ${picked === 'current' && proposal ? 'border-2 border-ink' : 'border-line'}`} data-hook-card="current">
+        {embedded && !proposal ? null : <label className={`flex min-w-0 gap-3 rounded-md border p-3 text-sm ${picked === 'current' && proposal ? 'border-2 border-ink' : 'border-line'}`} data-hook-card="current">
           {proposal ? (
             <input type="radio" name={groupName} className="mt-1 size-4 shrink-0" checked={picked === 'current'} onChange={() => setPicked('current')} disabled={!canEdit || busy} />
           ) : null}
@@ -232,7 +240,7 @@ export function HookPanel(props: HookPanelProps) {
             <span className="block text-xs font-semibold text-ink-soft">Current hook</span>
             <span className="copy mt-1 block">{currentHook || 'No hook yet'}</span>
           </span>
-        </label>
+        </label>}
         {proposal
           ? proposal.alternatives.map((a, i) => (
               <label
