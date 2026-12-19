@@ -17,7 +17,7 @@ for (const width of [1280, 375, 500, 750, 800, 801]) {
     const visibleLinks = nav.getByRole('link');
     expect(await visibleLinks.allTextContents()).toEqual(phone
       ? ['Next up999+', 'Posts', 'Calendar', 'Replies']
-      : ['Next up999+', 'Posts', 'Calendar', 'Backlog', 'Published', 'Fix issues2', 'Replies']);
+      : ['Next up999+', 'Posts', 'Calendar', 'Published', 'Fix issues2', 'Replies']);
     await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible({ visible: !phone });
     await expect(nav.locator('summary')).toBeVisible({ visible: phone });
     expect(await nav.evaluate(el => getComputedStyle(el).position)).toBe(phone ? 'fixed' : 'static');
@@ -67,7 +67,7 @@ test('only one copy of each navigation destination is accessible across the shel
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/dev/states');
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  const secondary = ['Backlog', 'Published', 'Fix issues'];
+  const secondary = ['Published', 'Fix issues'];
   const more = nav.getByText('More', { exact: true });
   await more.click();
   for (const name of secondary) await expect(nav.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(1);

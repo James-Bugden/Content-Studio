@@ -117,6 +117,8 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   }, [open]);
 
   const onBacklog = pathname === '/backlog';
+  // The Posts library hands over its open page (and a way to fetch the next one), so Previous / Next cross pages.
+  const libraryNav = pathname === '/review' && navigation ? navigation : null;
   // Outside the Backlog the order is the list behind the panel: its post links, top to bottom.
   const [listIds, setListIds] = useState<string[]>([]);
   // The last list order that contained the open post. An approved post may drop out of the list behind the
@@ -153,14 +155,15 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   }, [open]);
 
   const index = navigation && post ? navigation.ids.indexOf(post) : -1;
-  const hasPrevious = onBacklog ? index > 0 || index === 0 && (navigation?.page ?? 1) > 1 : Boolean(post && neighbour(listIds, post, -1));
-  const hasNext = onBacklog ? index >= 0 && (index < (navigation?.ids.length ?? 0) - 1 || (navigation?.page ?? 1) < (navigation?.totalPages ?? 1)) : Boolean(post && neighbour(listIds, post, 1));
+  const byNavigation = onBacklog || (libraryNav !== null && index >= 0);
+  const hasPrevious = byNavigation ? index > 0 || index === 0 && (navigation?.page ?? 1) > 1 : Boolean(post && neighbour(listIds, post, -1));
+  const hasNext = byNavigation ? index >= 0 && (index < (navigation?.ids.length ?? 0) - 1 || (navigation?.page ?? 1) < (navigation?.totalPages ?? 1)) : Boolean(post && neighbour(listIds, post, 1));
 
-  const position = navigation && post && index >= 0 ? `${(navigation.page - 1) * LIBRARY_BACKLOG_PAGE_SIZE + index + 1} of ${navigation.total}` : undefined;
+  const position = navigation && post && index >= 0 ? `${(navigation.page - 1) * (navigation.pageSize ?? LIBRARY_BACKLOG_PAGE_SIZE) + index + 1} of ${navigation.total}` : undefined;
   const nextOnPage = navigation && index >= 0 ? navigation.ids[index + 1] ?? null : null;
 
   function moveTo(direction: -1 | 1) {
-    if (!onBacklog) { moveInList(direction); return; }
+    if (!byNavigation) { moveInList(direction); return; }
     if (!navigation || !post || moving) return;
     guard(async () => {
       const epoch = navigationEpoch.current;
@@ -253,7 +256,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
     }
     if (!post) return;
     const direction = action === 'next' ? 1 : -1;
-    if (onBacklog) {
+    if (byNavigation) {
       event.preventDefault();
       if (direction === 1 ? hasNext : hasPrevious) moveTo(direction);
     } else if (moveInList(direction)) event.preventDefault();
@@ -279,7 +282,8 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
           <div className="flex h-full flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-4 py-2">
               <p className="text-xs font-semibold tracking-wide text-ink-soft">{post ? 'Post' : slot ? 'Schedule slot' : 'Backlog idea'}</p>
-              {post ? <nav aria-label="Move between posts" className="ml-auto flex gap-2 text-sm">
+              {post ? <nav aria-label="Move between posts" className="ml-auto flex items-center gap-2 text-sm">
+                {libraryNav && position ? <span data-testid="panel-position" className="tabular-nums text-ink-soft">{position}</span> : null}
                 <button type="button" aria-keyshortcuts="K ArrowUp" title="Previous post (K or ↑)" disabled={!hasPrevious || moving} onClick={() => moveTo(-1)} className="min-h-11 rounded border border-line px-2 disabled:opacity-40">Previous</button>
                 <button type="button" aria-keyshortcuts="J ArrowDown" title="Next post (J or ↓)" disabled={!hasNext || moving} onClick={() => moveTo(1)} className="min-h-11 rounded border border-line px-2 disabled:opacity-40">Next</button>
                 <button type="button" data-shortcut="save-and-next" aria-keyshortcuts="Control+Enter Meta+Enter" title={hasNext ? 'Save this draft if changed, then open the next post (Ctrl or Cmd + Enter)' : 'Save this draft (last post in these results)'} disabled={moving} onClick={saveAndNext} className={buttonClass('primary')}>

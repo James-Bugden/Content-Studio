@@ -8,7 +8,10 @@ import { ImageSelectionBar } from './image-selection-bar';
 import type { ComponentProps } from 'react';
 import { invalidateEditor } from '../panel/editor-cache';
 
-export function ImageBacklog(props: ComponentProps<typeof LibraryBacklogTable>) {
+export type ImageBatchRow = { libraryId: string; revision?: string };
+
+/** Bulk "Check images" / "Create images" for a page of posts: selection, progress and one guarded run at a time. */
+export function useImageBatch(rows: ImageBatchRow[]) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -17,16 +20,16 @@ export function ImageBacklog(props: ComponentProps<typeof LibraryBacklogTable>) 
   const [progress, setProgress] = useState<Record<string, string>>({});
   const [known, setKnown] = useState<Record<string, { image: ImageState; baseRevision?: string }>>({});
   const [summary, setSummary] = useState('');
-  const ids = props.rows.map(r => r.value.libraryId);
+  const ids = rows.map(r => r.libraryId);
   const active = ids.filter(id => selected.has(id));
   async function run(action: 'check' | 'create') {
     if (running.current || active.length > 25) return;
     running.current = true;
     setBusy(true); setSummary(''); setProgress({});
     try {
-      const items = props.rows.filter(r => selected.has(r.value.libraryId)).map(r => {
-        const previous = known[r.value.libraryId];
-        return { libraryId: r.value.libraryId, expectedRevision: previous && previous.baseRevision === r.revision ? previous.image.revision : r.revision, baseRevision: r.revision };
+      const items = rows.filter(r => selected.has(r.libraryId)).map(r => {
+        const previous = known[r.libraryId];
+        return { libraryId: r.libraryId, expectedRevision: previous && previous.baseRevision === r.revision ? previous.image.revision : r.revision, baseRevision: r.revision };
       });
       const total = await runImageBatch(items, async item => {
         const key = JSON.stringify([item.libraryId, item.expectedRevision, action]);
@@ -43,12 +46,20 @@ export function ImageBacklog(props: ComponentProps<typeof LibraryBacklogTable>) 
       setSummary(`${total.succeeded} completed, ${total.failed} failed.`);
     } finally { running.current = false; setBusy(false); router.refresh(); }
   }
+  const toggle = (id: string) => setSelected(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  return { selected, setSelected, busy, progress, summary, ids, active, run, toggle };
+}
+
+export function ImageBacklog(props: ComponentProps<typeof LibraryBacklogTable>) {
+  const batch = useImageBatch(props.rows.map(r => ({ libraryId: r.value.libraryId, revision: r.revision })));
+  const { selected, busy, progress, summary, ids, active, run, toggle } = batch;
+  const setSelected = batch.setSelected;
   return <div className="space-y-3">
     {props.canEdit && !props.readOnly ? <ImageSelectionBar count={active.length} all={ids.length > 0 && active.length === ids.length} busy={busy}
       onAll={checked => setSelected(new Set(checked ? ids : []))} onCheck={() => void run('check')} onCreate={() => void run('create')} /> : null}
     <p role="status" className="text-sm">{summary || (busy ? 'Working on selected posts...' : '')}</p>
     <LibraryBacklogTable {...props} imageProgress={progress} selection={props.canEdit && !props.readOnly ? {
-      ids: selected, busy, toggle: id => setSelected(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; }),
+      ids: selected, busy, toggle,
     } : undefined} />
   </div>;
 }

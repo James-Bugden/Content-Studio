@@ -8,7 +8,8 @@ import { expect, test } from '@playwright/test';
 const PAGES = [
   '/',
   '/review',
-  '/review?layout=cards',
+  '/review?lane=approved&group=platform',
+  '/review?view=ideas',
   '/review/SYN-L008',
   '/visuals',
   '/visuals/SYN-L012',

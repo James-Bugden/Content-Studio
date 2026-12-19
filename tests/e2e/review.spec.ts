@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
- * CS-007 Review Queue journeys (T1) against the synthetic fakes.
+ * CS-007 review journeys (T1), now reached from the Posts library (CS-099) against the synthetic fakes.
  * Every test starts from a fresh synthetic workbook.
  */
 async function signInAs(request: APIRequestContext, as: 'owner' | 'viewer') {
@@ -10,37 +10,33 @@ async function signInAs(request: APIRequestContext, as: 'owner' | 'viewer') {
 async function control(request: APIRequestContext, data: Record<string, unknown>) {
   expect((await request.post('/api/test-control', { data })).status()).toBe(200);
 }
-/** Cards layout: one article per post, headed by its readable title. */
-function card(page: Page, title: string) {
-  return page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });
-}
-const CARDS = '/review?layout=cards';
+const panelOf = (page: Page) => page.getByRole('dialog');
 
 test.beforeEach(async ({ page }) => {
   await control(page.request, { kind: 'reset' });
 });
 
-test('REV-03: lanes and filters are URL enums and compose', async ({ page }) => {
+test('REV-03: lanes and filters are URL enums, unknown values are ignored, and old lane aliases still work', async ({ page }) => {
   await signInAs(page.request, 'owner');
-  await page.goto(CARDS);
+  await page.goto('/review');
   await expect(page.getByRole('heading', { name: 'Posts', level: 1 })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Post tabs' }).getByRole('link', { name: /Blocked/ }).click();
-  await expect(page).toHaveURL(/lane=blocked/);
-  await expect(page).toHaveURL(/layout=cards/);
-  await expect(card(page, 'Anchor high')).toBeVisible();
-  await expect(card(page, 'Negotiate scope first')).toHaveCount(0);
-  // The earlier lane values still work as aliases.
-  await page.goto('/review?layout=cards&lane=duplicate');
-  await expect(card(page, 'Anchor high')).toBeVisible();
-  await expect(card(page, 'Quoted framework')).toHaveCount(0);
-  await page.goto('/review?layout=cards&target=LinkedIn&review=Pending&lane=<script>');
-  await expect(card(page, 'Negotiate scope first')).toBeVisible();
-  expect(page.url()).not.toContain('Most people');
+  await page.getByRole('navigation', { name: 'Post lanes' }).getByRole('link', { name: /^Approved/ }).click();
+  await expect(page).toHaveURL(/lane=approved/);
+  await expect(page.locator('[data-post-id="SYN-L005"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-post-id="SYN-L001"]:visible')).toHaveCount(0);
+  // Old lane names land on the equivalent lane.
+  await page.goto('/review?lane=duplicate');
+  await expect(page).toHaveURL(/\/review$/);
+  await expect(page.locator('[data-post-id="SYN-L003"]:visible')).toHaveCount(1);
+  await page.goto('/review?target=LinkedIn&review=Pending&lane=<script>');
+  await expect(page).toHaveURL(/platform=LinkedIn/);
+  expect(page.url()).not.toContain('script');
+  await expect(page.locator('[data-post-id="SYN-L001"]:visible')).toHaveCount(1);
 });
 
 test('REV-05: no match and provider failure are distinct screens', async ({ page }) => {
   await signInAs(page.request, 'owner');
-  await page.goto('/review?target=Threads');
+  await page.goto('/review?platform=Threads');
   await expect(page.locator('[data-state="no_match"]')).toBeVisible();
   await control(page.request, { kind: 'fail', provider: 'sheet', op: 'read', code: 'PROVIDER_UNAVAILABLE', tab: 'Content Library' });
   await page.goto('/review');
@@ -48,13 +44,12 @@ test('REV-05: no match and provider failure are distinct screens', async ({ page
   await expect(page.locator('[data-state="no_match"], [data-state="empty"]')).toHaveCount(0);
 });
 
-test('REV-04: CHECK cannot be approved, with the exact blocker shown', async ({ page }) => {
+test('REV-04: a possible duplicate cannot be approved from the panel, and a direct API call is refused too', async ({ page }) => {
   await signInAs(page.request, 'owner');
-  await page.goto(CARDS);
-  const rework = card(page, 'Anchor high');
-  await expect(rework.getByText('A possible duplicate needs a decision.')).toBeVisible();
-  await expect(rework.getByRole('button', { name: 'Approve and queue' })).toBeDisabled();
-  // A direct API call is refused too, not just the disabled button.
+  await page.goto('/review?post=SYN-L003');
+  const panel = panelOf(page);
+  await expect(panel.getByText('A possible duplicate needs a decision.').first()).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Approve and queue' })).toBeDisabled();
   const res = await page.request.post('/api/review/transition', {
     headers: { origin: new URL(page.url()).origin },
     data: { operationId: 'op_e2e_bypass_01', libraryId: 'SYN-L003', expectedRevision: '0000000000000000', action: 'approve' },
@@ -62,23 +57,15 @@ test('REV-04: CHECK cannot be approved, with the exact blocker shown', async ({ 
   expect([409, 422]).toContain(res.status());
 });
 
-test('REV-06: approve and queue writes the Sheet; a stale row opens a comparison instead', async ({ page }) => {
+test('REV-06: approve and queue from the panel writes the Sheet and moves the post to Approved', async ({ page }) => {
   await signInAs(page.request, 'owner');
-  await page.goto(CARDS);
-  const scope = card(page, 'Negotiate scope first');
-  await scope.getByRole('button', { name: 'Approve and queue' }).click();
-  await expect(scope.getByText('Approved and queued for scheduling.')).toBeVisible();
-  await expect(scope.getByText('Queued', { exact: true })).toBeVisible();
-
-  // Now an external edit lands after the page loaded.
-  await page.goto(CARDS);
-  const joint = card(page, 'Joint problem');
-  await control(page.request, { kind: 'sheet_edit', libraryId: 'SYN-L008', header: 'Current Hook', value: 'Edited directly in the Sheet' });
-  await joint.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByText('Edited directly in the Sheet')).toBeVisible();
-  await page.getByRole('button', { name: 'Review the latest version' }).click();
-  await expect(joint.getByText('Edited directly in the Sheet')).toBeVisible();
+  await page.goto('/review?post=SYN-L001');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Approve and queue' }).click();
+  await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await page.goto('/review?lane=approved');
+  await expect(page.locator('[data-post-id="SYN-L001"]:visible')).toHaveCount(1);
 });
 
 test('cross-origin transition is refused', async ({ page }) => {
@@ -90,11 +77,10 @@ test('cross-origin transition is refused', async ({ page }) => {
   expect(res.status()).toBe(403);
 });
 
-test('viewer sees the queue without review actions and cannot transition', async ({ page }) => {
+test('viewer sees the library without review actions and cannot transition', async ({ page }) => {
   await signInAs(page.request, 'viewer');
-  await page.goto(CARDS);
-  await expect(card(page, 'Negotiate scope first')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve and queue' })).toHaveCount(0);
+  await page.goto('/review?post=SYN-L001');
+  await expect(panelOf(page).getByRole('button', { name: 'Approve and queue' })).toHaveCount(0);
   const res = await page.request.post('/api/review/transition', {
     headers: { origin: new URL(page.url()).origin },
     data: { operationId: 'op_e2e_viewer_01', libraryId: 'SYN-L001', expectedRevision: '0000000000000000', action: 'approve' },
@@ -102,46 +88,34 @@ test('viewer sees the queue without review actions and cannot transition', async
   expect(res.status()).toBe(403);
 });
 
-test('UX-05: keyboard-only review of a CJK card at 200% zoom, next action in words', async ({ page }) => {
+test('UX-05: a CJK post is readable in the library at 200% zoom with no sideways scroll', async ({ page }) => {
   await signInAs(page.request, 'owner');
   await page.setViewportSize({ width: 640, height: 900 });
-  await page.goto(CARDS);
-  const joint = card(page, 'Joint problem');
-  await expect(joint.getByText('談薪水不是吵架 🙂').first()).toBeVisible();
-  await expect(joint.getByText(/^Next: Review,/)).toBeVisible();
-  // Reach the card's primary action by keyboard only.
-  const approve = joint.getByRole('button', { name: 'Approve only' });
-  await approve.focus();
-  await expect(approve).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(joint.getByText('Approved. Content Studio now holds this approval.')).toBeVisible();
+  await page.goto('/review');
+  await expect(page.locator('[data-post-id="SYN-L008"]:visible').getByText('談薪水不是吵架 🙂').first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('UX-01: the Posts table shows every step as words, and a row opens the panel', async ({ page }) => {
+test('UX-01: a row shows its hook, platform and one status, and opens the panel; no Library IDs on screen', async ({ page }) => {
   await signInAs(page.request, 'owner');
   await page.goto('/review');
-  await expect(page.getByRole('navigation', { name: 'Post tabs' }).getByRole('link', { name: /Ready to schedule/ })).toBeVisible();
-  const table = page.getByRole('region', { name: 'Posts table' });
-  const rows = page.locator('[data-library-id="SYN-L003"]:visible');
-  await expect(rows).toHaveCount(1);
-  await expect(rows.getByText('Duplicate?', { exact: true })).toBeVisible();
-  if (await table.isVisible()) await expect(table.getByRole('columnheader', { name: 'Next step' })).toBeVisible();
-  // No Library IDs or source lines in the visible text.
+  const row = page.locator('[data-post-id="SYN-L003"]:visible');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByTestId('platform-chip')).toHaveText(/LinkedIn/);
+  await expect(row.getByText('To review', { exact: true })).toBeVisible();
   expect(await page.locator('main').innerText()).not.toContain('SYN-L0');
-  await rows.getByRole('link', { name: 'Anchor high' }).click();
+  await row.getByRole('link', { name: 'Anchor high.' }).first().click();
   await expect(page).toHaveURL(/[?&]post=SYN-L003/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('UX-01: the Ready to schedule tab lists ready posts and keeps /ready working', async ({ page }) => {
+test('UX-01: approved posts are in the Approved lane and /ready keeps working', async ({ page }) => {
   await signInAs(page.request, 'owner');
-  await page.goto('/review?lane=ready&layout=cards');
-  await expect(card(page, 'Researched range')).toBeVisible();
-  await expect(card(page, 'Negotiate scope first')).toHaveCount(0);
-  await expect(card(page, 'Researched range').getByRole('figure')).toBeVisible();
+  await page.goto('/review?lane=approved');
+  await expect(page.locator('[data-post-id="SYN-L012"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-post-id="SYN-L001"]:visible')).toHaveCount(0);
   const res = await page.goto('/ready');
   expect(res?.status()).toBe(200);
 });

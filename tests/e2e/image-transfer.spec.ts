@@ -173,7 +173,7 @@ test('backlog thumbnails encode only on intent and use unique content IDs for zh
   await control(page, { kind: 'sheet_edit', libraryId: 'SYN-L009', header: 'Image File', value: asset });
   await control(page, { kind: 'sheet_edit', libraryId: 'SYN-L009', header: 'Post / Slug', value: '求職技巧' });
   await page.goto('/review');
-  const image = page.locator('[data-library-id="SYN-L009"]:visible img').first();
+  const image = page.locator('[data-post-id="SYN-L009"]:visible img').first();
   await expect(image).toBeVisible();
   await image.evaluate(async img => { await (img as HTMLImageElement).decode(); });
   expect(await page.locator('html').getAttribute('data-png-encodes')).toBeNull();

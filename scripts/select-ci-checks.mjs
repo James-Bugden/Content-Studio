@@ -41,10 +41,10 @@ const NO_BROWSER = [
 export const RULES = [
   // Test helpers shared by every spec: core, not a guess at which specs use them.
   { re: /^tests\/e2e\/(support|fixtures)\//, specs: CORE },
-  { re: /^src\/(components|app\/\(studio\))\/(backlog)\b/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts', 'quick-wins.spec.ts', 'payload.spec.ts'] },
-  { re: /^src\/application\/(backlog|bank-images)/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
-  { re: /^src\/domain\/backlog/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
-  { re: /^src\/app\/api\/backlog\//, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
+  { re: /^src\/(components|app\/\(studio\))\/(backlog)\b/, specs: ['backlog.spec.ts', 'posts-library.spec.ts', 'quick-wins.spec.ts', 'payload.spec.ts'] },
+  { re: /^src\/application\/(backlog|bank-images)/, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
+  { re: /^src\/domain\/backlog/, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
+  { re: /^src\/app\/api\/backlog\//, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
   { re: /^src\/(domain\/slot-pattern|application\/slots|app\/api\/schedule\/slots|components\/calendar\/add-slots)/, specs: ['future-slots.spec.ts', 'calendar.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/(components\/calendar|domain\/calendar)/, specs: ['calendar.spec.ts', 'home-calendar-polish.spec.ts', 'workflow-path.spec.ts'] },
   { re: /^src\/components\/home\//, specs: ['home.spec.ts', 'home-calendar-polish.spec.ts', 'workflow-path.spec.ts'] },
@@ -55,6 +55,7 @@ export const RULES = [
   { re: /^src\/(integrations\/ai\/|application\/ai-prompt|components\/adapt\/)/, specs: ['ai.spec.ts', 'ai-usage.spec.ts'] },
   { re: /^src\/(application\/(ai-usage|reply-ai-usage)|components\/(account-ai-usage|ai-usage)|app\/\(studio\)\/ai-usage|app\/api\/ai-usage|domain\/ai-usage)/, specs: ['ai-usage.spec.ts', 'ai.spec.ts'] },
   { re: /^src\/(components\/add-posts\/|application\/add-posts|domain\/add-posts|app\/\(studio\)\/add\/|app\/api\/add-posts\/)/, specs: ['add-posts.spec.ts', 'review.spec.ts'] },
+  { re: /^src\/(components\/posts\/|application\/posts-library|domain\/posts-library|app\/api\/posts\/)/, specs: ['posts-library.spec.ts', 'review.spec.ts', 'lists-nav.spec.ts', 'panel.spec.ts', 'post-panel-usability.spec.ts'] },
   { re: /^src\/(components\/review\/|application\/review|app\/\(studio\)\/review|app\/api\/review)/, specs: ['review.spec.ts', 'lists-nav.spec.ts', 'post-panel-usability.spec.ts', 'workflow-path.spec.ts'] },
   { re: /^src\/(components\/schedule\/|application\/(schedule|ready)|app\/\(studio\)\/(schedule|ready)|app\/api\/schedule)/, specs: ['schedule.spec.ts', 'ux-polish.spec.ts'] },
   { re: /^src\/(components\/(published|typefully)\/|application\/typefully|integrations\/typefully|lib\/typefully-route|app\/api\/typefully|app\/\(studio\)\/published)/, specs: ['typefully.spec.ts', 'database-writes.spec.ts', 'workflow-path.spec.ts'] },

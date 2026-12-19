@@ -188,6 +188,56 @@ export function largeLibraryRows(count = 1600): RawRow[] {
   return [header, ...rows];
 }
 
+/**
+ * A library at the size the owner works at (CS-099): `count` posts across 16
+ * synthetic sources of uneven size, six themes (plus some with none), LinkedIn and
+ * X versions of one idea sharing a pair key, a spread of review states and hook
+ * scores. Deterministic (no randomness) and synthetic text only, so the same call
+ * gives the same rows in a unit test, a Playwright run and the fake store.
+ */
+export const SCALE_SOURCES = Array.from({ length: 16 }, (_, i) => `Synthetic Source ${String(i + 1).padStart(2, '0')}`);
+const SCALE_THEMES = ['Offers', 'Scope', 'Timing', 'Counteroffers', 'Interviews', 'Follow-ups'];
+export function scaleLibraryRows(count = 2000): RawRow[] {
+  const header: RawRow = { values: LIBRARY_ORDER.map((f) => LIBRARY_HEADERS[f]) };
+  const rows: RawRow[] = [];
+  // Uneven source sizes: earlier sources are bigger, so "first 8 by size" is meaningful.
+  const weights = SCALE_SOURCES.map((_, i) => 16 - i);
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const sourceFor = (idea: number) => {
+    let n = (idea * 7919) % totalWeight;
+    for (let i = 0; i < weights.length; i += 1) { n -= weights[i]!; if (n < 0) return SCALE_SOURCES[i]!; }
+    return SCALE_SOURCES[0]!;
+  };
+  let idea = 0;
+  while (rows.length < count) {
+    idea += 1;
+    const paired = idea % 2 === 0 && rows.length + 2 <= count;
+    const platforms = paired ? (['LinkedIn', 'X'] as const) : (['LinkedIn'] as const);
+    const bucket = idea % 10;
+    for (const platform of platforms) {
+      const n = rows.length + 1;
+      let status = bucket <= 6 ? 'Not Reviewed' : bucket <= 8 ? 'Approved' : 'Skipped';
+      if (paired && platform === 'X' && idea % 23 === 0) status = 'Approved'; // a pair whose versions sit in different lanes
+      const hook = `Synthetic hook ${idea} on ${SCALE_THEMES[idea % SCALE_THEMES.length]!.toLowerCase()}`;
+      rows.push(libraryRaw({
+        libraryId: `SYN-S${String(n).padStart(5, '0')}`,
+        slug: `scale-${idea}-${platform.toLowerCase()}`,
+        pairKey: paired ? `syn-scale-${idea}` : '',
+        contentSource: sourceFor(idea),
+        sourceTheme: idea % 17 === 0 ? '' : SCALE_THEMES[idea % SCALE_THEMES.length]!,
+        targetPlatform: platform,
+        sourcePlatform: platform,
+        reviewStatus: status,
+        currentHook: idea % 41 === 0 ? '' : hook,
+        hookScore: idea % 9 === 0 ? '' : String(5 + (((idea * 31) % 53) % 50) / 10),
+        draftContent: `${hook}\n\nSynthetic body ${idea}, version ${platform}.`,
+        visualSource: 'Text only',
+      }));
+    }
+  }
+  return [header, ...rows];
+}
+
 // ---------------------------------------------------------------- Schedule
 
 type ScheduleCells = Partial<Record<ScheduleField, string>>;

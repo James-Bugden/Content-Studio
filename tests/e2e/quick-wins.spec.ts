@@ -22,16 +22,20 @@ test('the ? button opens the shortcuts dialog, it is axe clean, and Escape close
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
 });
 
-test('Backlog filters, sort, direction and page survive a reload and Back', async ({ page }) => {
-  await page.goto('/backlog?sort=hook&dir=desc');
+test('Posts filters, sort, direction and page survive a reload and Back', async ({ page }) => {
+  await page.goto('/review?sort=hook&dir=desc');
   await page.reload();
   await expect(page).toHaveURL(/sort=hook/);
   await expect(page).toHaveURL(/dir=desc/);
-  await expect(page.getByRole('button', { name: /Order: descending/ })).toBeVisible();
+  // On a phone the controls sit behind the Filters button.
+  await page.locator('#posts-search').waitFor();
+  const filters = page.getByRole('button', { name: /^Filters/ });
+  if (await filters.isVisible()) await expect(async () => { if ((await filters.getAttribute('aria-expanded')) !== 'true') await filters.click(); await expect(filters).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 }); }).toPass();
+  await expect(page.getByRole('button', { name: /Sort direction: descending/ })).toBeVisible();
 });
 
 test('CS-096: Ctrl+Shift+Enter with unsaved copy saves it first, then approves and queues', async ({ page }) => {
-  await page.goto('/backlog?post=SYN-L001');
+  await page.goto('/review?post=SYN-L001');
   const panel = page.getByRole('dialog');
   const box = panel.getByLabel(/Post copy/);
   await box.fill('Unsaved synthetic change');
@@ -43,7 +47,7 @@ test('CS-096: Ctrl+Shift+Enter with unsaved copy saves it first, then approves a
 });
 
 test('Ctrl+Shift+Enter does nothing while Approve and queue is disabled (blocked post)', async ({ page }) => {
-  await page.goto('/backlog?post=SYN-L003');
+  await page.goto('/review?post=SYN-L003');
   const panel = page.getByRole('dialog');
   const box = panel.getByLabel(/Post copy/);
   await box.fill('Unsaved synthetic change');

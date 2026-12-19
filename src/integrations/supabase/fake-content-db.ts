@@ -2,7 +2,7 @@ import 'server-only';
 import type { MarkdownExport } from '@/application/markdown-export';
 import type { ContentBatchWrite, SlotCreate, SlotCreateResult, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
 import { AppError, type ErrorCode } from '@/domain/errors';
-import { syntheticLibraryRows, syntheticQueueRows, syntheticScheduleRows, syntheticSettingsRows } from '@/fixtures/synthetic';
+import { scaleLibraryRows, syntheticLibraryRows, syntheticQueueRows, syntheticScheduleRows, syntheticSettingsRows } from '@/fixtures/synthetic';
 import { discoverHeaders, LIBRARY_HEADERS, SCHEDULE_HEADERS } from '@/domain/sheet-schema';
 import { toLibraryRecord, toScheduleRecord } from '@/domain/mapping';
 import { contentColumn, sha256 } from './content-repository';
@@ -18,9 +18,17 @@ function typedCells(cells: Record<string, string>) {
 }
 
 /** Fixture conversion only, not an importer. DB-4 owns real Sheet import. */
-export function syntheticContentDbSeed(): ContentDbSeed {
+/**
+ * `scale` appends a large synthetic library (CS-099) after the normal fixtures: the same
+ * fake store, just a size the owner actually works at. Fixture-only: the live database never reads this.
+ */
+function libraryFixtureRows(scale: number) {
+  const base = syntheticLibraryRows();
+  return scale > 0 ? [...base, ...scaleLibraryRows(Math.min(Math.floor(scale), 5000)).slice(1)] : base;
+}
+export function syntheticContentDbSeed(scale = Number(process.env.CS_FAKE_LIBRARY_POSTS ?? 0)): ContentDbSeed {
   const posts = (['library', 'queue'] as const).flatMap(collection => {
-    const [header, ...rows] = collection === 'library' ? syntheticLibraryRows() : syntheticQueueRows();
+    const [header, ...rows] = collection === 'library' ? libraryFixtureRows(scale) : syntheticQueueRows();
     const found = discoverHeaders(LIBRARY_HEADERS, header!.values);
     if (!found.ok) throw new Error('Invalid synthetic library headers');
     return rows.map((raw, i) => {

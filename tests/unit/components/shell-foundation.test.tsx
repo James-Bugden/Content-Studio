@@ -19,7 +19,7 @@ function shell(children?: React.ReactNode) {
 it('retains every destination, nested active state, counts and accessible collapsed links', async () => {
   const { container } = shell(<p>Page content</p>);
   const nav = screen.getByRole('navigation', { name: 'Primary' });
-  expect(PRIMARY_NAV.map(i => i.label)).toEqual(['Next up', 'Posts', 'Calendar', 'Backlog', 'Published', 'Fix issues', 'Replies']);
+  expect(PRIMARY_NAV.map(i => i.label)).toEqual(['Next up', 'Posts', 'Calendar', 'Published', 'Fix issues', 'Replies']);
   expect(within(nav).getByRole('link', { name: 'Posts' }).getAttribute('aria-current')).toBe('page');
   await within(nav).findByText('4');
   fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));

@@ -12,7 +12,6 @@ export const PRIMARY_NAV = [
   { href: '/', label: 'Next up', phone: 'bar' },
   { href: '/review', label: 'Posts', phone: 'bar' },
   { href: '/schedule', label: 'Calendar', phone: 'bar' },
-  { href: '/backlog', label: 'Backlog', phone: 'more' },
   { href: '/published', label: 'Published', phone: 'more' },
   { href: '/reconcile', label: 'Fix issues', phone: 'more' },
   { href: '/replies', label: 'Replies', phone: 'bar' },

@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 test('panel compacts copy, requests changes without losing edits, saves and approves the saved copy', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/backlog?post=SYN-L008');
+  await page.goto('/review?post=SYN-L008');
   const panel = page.getByRole('dialog');
   const copy = panel.getByLabel(/Post copy/);
   const text = 'Synthetic hook.\n\nFirst sentence.\n\nSecond sentence.\n\nThird sentence.\n\nFourth sentence.';
@@ -34,7 +34,7 @@ test('panel compacts copy, requests changes without losing edits, saves and appr
 });
 
 test('image judgement and reason can be changed inline, including at phone widths', async ({ page }) => {
-  await page.goto('/backlog?post=SYN-L008');
+  await page.goto('/review?post=SYN-L008');
   const panel = page.getByRole('dialog');
   const image = panel.getByRole('region', { name: 'Image', exact: true });
   await expect(image.getByRole('heading', { name: 'Image', exact: true })).toBeVisible();
@@ -49,7 +49,7 @@ test('image judgement and reason can be changed inline, including at phone width
   await image.getByRole('button', { name: 'Mark no image', exact: true }).click();
   await expect(image.getByText('No image needed', { exact: true })).toBeVisible();
   await expect(image.getByText('Compare the two options visually.', { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/backlog\?post=SYN-L008/);
+  await expect(page).toHaveURL(/\/review\?post=SYN-L008/);
   expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const result = await scanAxe(page, ['wcag2a', 'wcag2aa', 'wcag21aa']);
   expect(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
@@ -72,7 +72,7 @@ test('approval blocker links lead to editable QA decisions', async ({ page }) =>
 });
 
 test('collapsing image controls preserves an unsaved brief and blocks conflicting image changes', async ({ page }) => {
-  await page.goto('/backlog?post=SYN-L008');
+  await page.goto('/review?post=SYN-L008');
   const image = page.getByRole('region', { name: 'Image', exact: true });
   await image.getByRole('button', { name: 'Needs an image', exact: true }).click();
   await image.getByRole('button', { name: 'Edit image brief', exact: true }).click();
