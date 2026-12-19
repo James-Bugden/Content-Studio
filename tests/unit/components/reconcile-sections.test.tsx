@@ -45,7 +45,8 @@ describe('Fix issues streamed sections (CS #250)', () => {
     expect(screen.getByText('Some sources could not be read')).toBeTruthy();
     expect(screen.getByText(/Couldn't check Drive/)).toBeTruthy();
     expect(screen.getByText(/2 of 5 Drive files could not be read in time/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'SYN-L001: Drive could not be checked' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Drive could not be checked' })).toBeTruthy();
+    expect(screen.getByText('Post SYN-L001')).toBeTruthy();
     expect(screen.queryByText('Drive matches the database')).toBeNull();
   });
 

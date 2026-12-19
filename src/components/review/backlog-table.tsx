@@ -41,6 +41,8 @@ export function StepPill({ pill, column }: { pill: Pill; column?: BacklogColumn 
   );
 }
 
+const PENDING_TONES: ReadonlySet<Pill['tone']> = new Set(['todo', 'problem']);
+
 function titleOf(card: ReviewCard): string {
   return readableTitle(card.slug) || 'Untitled post';
 }
@@ -108,17 +110,18 @@ export function BacklogTable({ cards }: { cards: ReviewCard[] }) {
                 <OpenPanelLink target={{ post: card.libraryId }} className="inline-flex min-h-11 items-center font-semibold underline decoration-line underline-offset-4">
                   {titleOf(card)}
                 </OpenPanelLink>
-                <p className="flex items-center gap-2 text-xs text-ink-soft"><PlatformLogo platform={card.targetPlatform} />{platformName(card.targetPlatform)}</p>
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-soft"><PlatformLogo platform={card.targetPlatform} />{platformName(card.targetPlatform)}{card.pills.scheduled.tone === 'done' ? <span>· {card.pills.scheduled.label}</span> : null}</p>
               </div>
             </div>
             {card.preview || card.hook ? <p className="line-clamp-2 whitespace-normal break-words text-sm leading-relaxed text-ink-soft">{card.preview || card.hook}</p> : null}
-            <ul aria-label="Steps" className="flex flex-wrap gap-1.5">
-              {BACKLOG_COLUMNS.map((c) => (
+            {/* CS-097: a phone card lists only what is not done yet; the table keeps every step. */}
+            {BACKLOG_COLUMNS.some((c) => PENDING_TONES.has(card.pills[c].tone)) ? <ul aria-label="Still to do" className="flex flex-wrap gap-1.5">
+              {BACKLOG_COLUMNS.filter((c) => PENDING_TONES.has(card.pills[c].tone)).map((c) => (
                 <li key={c} className="max-w-full">
                   <StepPill pill={card.pills[c]} column={c} />
                 </li>
               ))}
-            </ul>
+            </ul> : null}
             <div>
               <StepButton step={card.step} target={{ post: card.libraryId }} />
             </div>

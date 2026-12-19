@@ -57,40 +57,14 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
       </>
     );
   }
-  const checked = new Date(report.checkedAt).toLocaleString('en-GB', { timeZone: 'Asia/Taipei' });
+  const checked = new Date(report.checkedAt).toLocaleString('en-GB', { timeZone: 'Asia/Taipei', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const parity = databaseOnly ? undefined : getServices().contentParity?.summary();
 
   return (
     <ReconcileActionsProvider sections={STREAMED_SECTIONS}>
-      <PageHeader title="Fix issues" description={`Everything that disagrees between ${sources}, with the safe next step. Checked ${checked} Taipei.`} />
+      <PageHeader title="Fix issues" description={`Everything that disagrees between ${sources}, with the safe next step. Checked ${checked} (Taipei time).`} />
       <div className="mt-4 flex flex-col gap-6">
         <StatusBanner kind="capability"><CapabilityBanner capabilities={report.capabilities} /></StatusBanner>
-        <BackupSection promise={backupCard} now={Date.parse(report.checkedAt)} isOwner={actor.role === 'owner'} />
-        {!databaseOnly && actor.role === 'owner' ? <DatabaseSwitchPanel importsBlocked={report.unreadable.length > 0} /> : null}
-        {databaseOnly ? <p>Store mode: db. Database is the only content store.</p> : <section aria-labelledby="content-parity-h" className="rounded-lg border border-line bg-card p-4">
-          <h2 id="content-parity-h" className="text-lg font-semibold">Content import and parity</h2>
-          <p>Store mode: {serverEnv().CS_CONTENT_STORE}. {serverEnv().CS_CONTENT_STORE === 'db' ? 'Database is the only Content store; the Sheet is retired.' : 'Sheet remains authoritative.'}</p>
-          {parity ? <>
-            <p>{parity.sampleCount} compared requests · {parity.daysGreen} complete days green · import lag p95: {parity.lagP95 === null ? 'not measured' : `${Math.round(parity.lagP95 / 60000)} min`}.</p>
-            <p>{!parity.available ? 'Durable measurements unavailable; thresholds unknown.' : parity.ready ? 'Shadow thresholds met.' : 'Shadow thresholds not yet met.'} Evidence covers {parity.scope}{parity.scope === 'this server instance' ? '; a restart loses this measurement window.' : '; measurements survive server restarts.'} This is not permission to switch reads; durable deployment evidence and the phase gates are still required.</p>
-            {parity.gap ? <p>Shadow gap: {parity.gap}. Sheet remains available; readiness is blocked.</p> : null}
-            {parity.windowWaiver ? <p>Window waived by owner on {parity.windowWaiver.on}; recorded {parity.windowWaiver.recordedAt}. Equality, exceptions and lag checks still apply.</p> : null}
-            <p>{parity.providerFailures} provider failure samples. Full-import parity: {parity.fullParity ? `${parity.fullParity.rows} rows; IDs ${parity.fullParity.idsEqual ? 'equal' : 'differ'}; fields ${parity.fullParity.fields ? (100 * parity.fullParity.equal / parity.fullParity.fields).toFixed(2) + '% equal' : 'n/a (empty import)'}; ${parity.fullParity.unclassified} unclassified differences` : 'not measured'}.</p>
-            <ul>{parity.collections.map(c => <li key={c.collection}>{c.collection}: ID sets {c.idsEqual === null ? 'not measured' : c.idsEqual ? 'equal' : 'differ'}; fields {c.fieldsNA ? 'n/a (empty collection)' : c.fieldEquality === null ? 'not measured' : `${c.fieldEquality.toFixed(2)}% equal`}; {c.samples} samples{c.blankBooleans ? `; ${c.blankBooleans} named blank-checkbox equivalents` : ''}.</li>)}</ul>
-            {parity.lastRun ? <details className="mt-3"><summary className="cursor-pointer py-2">Last import counts, hashes and exceptions</summary>
-              <p className="break-all text-sm">Snapshot: {parity.lastRun.snapshotHash}</p>
-              <ul className="text-sm">{Object.entries(parity.lastRun.counts).map(([collection, count]) => <li key={collection} className="break-all">{collection}: {count} rows · {parity.lastRun!.hashes[collection as keyof typeof parity.lastRun.hashes]}</li>)}</ul>
-              <p>{parity.lastRun.exceptions.length} classified exceptions.</p>
-              <div role="region" aria-label="Import exception ledger" tabIndex={0} className="max-h-64 overflow-y-auto">
-                <ul className="text-sm">{parity.lastRun.exceptions.map((e, i) => <li key={i} className="break-all">{e.collection}.{e.field}: {e.class} · {e.hash}</li>)}</ul>
-              </div>
-            </details> : null}
-            {actor.role === 'owner' ? <ContentImportButton /> : null}
-          </> : <p>Typed import and shadow comparison are inactive. No parity measurements recorded.</p>}
-        </section>}
-
-        {serverEnv().CS_CONTENT_STORE === 'db' && actor.role === 'owner' ? <MarkdownImport /> : null}
-
         {report.alerts.length > 0 ? (
           <section aria-labelledby="alerts-h">
             <h2 id="alerts-h" className="text-lg font-semibold">
@@ -132,6 +106,33 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
 
         <DriveSection promise={start.drive} />
         <TypefullySection promise={start.typefully} />
+
+        {/* CS-097: backup and database tools sit below the issues. */}
+        <BackupSection promise={backupCard} now={Date.parse(report.checkedAt)} isOwner={actor.role === 'owner'} />
+        {!databaseOnly && actor.role === 'owner' ? <DatabaseSwitchPanel importsBlocked={report.unreadable.length > 0} /> : null}
+        {databaseOnly ? null : <section aria-labelledby="content-parity-h" className="rounded-lg border border-line bg-card p-4">
+          <h2 id="content-parity-h" className="text-lg font-semibold">Content import and parity</h2>
+          <p>Store mode: {serverEnv().CS_CONTENT_STORE}. {serverEnv().CS_CONTENT_STORE === 'db' ? 'Database is the only Content store; the Sheet is retired.' : 'Sheet remains authoritative.'}</p>
+          {parity ? <>
+            <p>{parity.sampleCount} compared requests · {parity.daysGreen} complete days green · import lag p95: {parity.lagP95 === null ? 'not measured' : `${Math.round(parity.lagP95 / 60000)} min`}.</p>
+            <p>{!parity.available ? 'Durable measurements unavailable; thresholds unknown.' : parity.ready ? 'Shadow thresholds met.' : 'Shadow thresholds not yet met.'} Evidence covers {parity.scope}{parity.scope === 'this server instance' ? '; a restart loses this measurement window.' : '; measurements survive server restarts.'} This is not permission to switch reads; durable deployment evidence and the phase gates are still required.</p>
+            {parity.gap ? <p>Shadow gap: {parity.gap}. Sheet remains available; readiness is blocked.</p> : null}
+            {parity.windowWaiver ? <p>Window waived by owner on {parity.windowWaiver.on}; recorded {parity.windowWaiver.recordedAt}. Equality, exceptions and lag checks still apply.</p> : null}
+            <p>{parity.providerFailures} provider failure samples. Full-import parity: {parity.fullParity ? `${parity.fullParity.rows} rows; IDs ${parity.fullParity.idsEqual ? 'equal' : 'differ'}; fields ${parity.fullParity.fields ? (100 * parity.fullParity.equal / parity.fullParity.fields).toFixed(2) + '% equal' : 'n/a (empty import)'}; ${parity.fullParity.unclassified} unclassified differences` : 'not measured'}.</p>
+            <ul>{parity.collections.map(c => <li key={c.collection}>{c.collection}: ID sets {c.idsEqual === null ? 'not measured' : c.idsEqual ? 'equal' : 'differ'}; fields {c.fieldsNA ? 'n/a (empty collection)' : c.fieldEquality === null ? 'not measured' : `${c.fieldEquality.toFixed(2)}% equal`}; {c.samples} samples{c.blankBooleans ? `; ${c.blankBooleans} named blank-checkbox equivalents` : ''}.</li>)}</ul>
+            {parity.lastRun ? <details className="mt-3"><summary className="cursor-pointer py-2">Last import counts, hashes and exceptions</summary>
+              <p className="break-all text-sm">Snapshot: {parity.lastRun.snapshotHash}</p>
+              <ul className="text-sm">{Object.entries(parity.lastRun.counts).map(([collection, count]) => <li key={collection} className="break-all">{collection}: {count} rows · {parity.lastRun!.hashes[collection as keyof typeof parity.lastRun.hashes]}</li>)}</ul>
+              <p>{parity.lastRun.exceptions.length} classified exceptions.</p>
+              <div role="region" aria-label="Import exception ledger" tabIndex={0} className="max-h-64 overflow-y-auto">
+                <ul className="text-sm">{parity.lastRun.exceptions.map((e, i) => <li key={i} className="break-all">{e.collection}.{e.field}: {e.class} · {e.hash}</li>)}</ul>
+              </div>
+            </details> : null}
+            {actor.role === 'owner' ? <ContentImportButton /> : null}
+          </> : <p>Typed import and shadow comparison are inactive. No parity measurements recorded.</p>}
+        </section>}
+
+        {serverEnv().CS_CONTENT_STORE === 'db' && actor.role === 'owner' ? <MarkdownImport /> : null}
 
         {/* CS-048: engineering diagnostics stay available but out of the way. */}
         <details className="rounded-lg border border-line bg-card px-4 py-2">

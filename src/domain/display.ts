@@ -71,3 +71,14 @@ export function splitTasks<T extends { step: Pick<NextStep, 'urgency'> }>(tasks:
   const soon = tasks.filter((t) => t.step.urgency === 'soon');
   return { now, next: soon.slice(0, max), more: soon.slice(max) };
 }
+
+/**
+ * One wording for a post's review state, used by Posts and Backlog in lists,
+ * pills and filters (CS-097). Keys are the stored Review Status values.
+ */
+export const REVIEW_STATUS_LABEL = {
+  Pending: 'Not reviewed',
+  Approved: 'Approved',
+  'Changes Requested': 'Changes requested',
+  Skipped: 'Skipped',
+} as const;

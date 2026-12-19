@@ -1,6 +1,7 @@
 import 'server-only';
 import type { LibraryRecord, ScheduleRecord } from '@/domain/records';
 import { libraryBacklogStatus, type BacklogReadiness } from '@/domain/library-backlog';
+import { REVIEW_STATUS_LABEL } from '@/domain/display';
 import { slotNextStep } from '@/domain/next-steps';
 import { adaptationState } from '@/domain/zh-state';
 import { lineageLibraryId } from './lineage';
@@ -24,7 +25,7 @@ export function backlogReadiness(
     out.set(row.value.libraryId, {
       label,
       reason: label === 'Schedule requested' ? 'Waiting for the derived Ready Queue and release checks.' : `Review stage: ${label}.`,
-      tone: label === 'Rejected' || label === 'Needs changes' ? 'blocked' : label === 'Approved' ? 'good' : 'attention',
+      tone: label === REVIEW_STATUS_LABEL.Skipped || label === REVIEW_STATUS_LABEL['Changes Requested'] ? 'blocked' : label === 'Approved' ? 'good' : 'attention',
     });
   }
   // Missing provider data fails closed; especially a screenshot reuse decision

@@ -43,11 +43,13 @@ export function nextFilterQuery(filters: FilterDef[], current: URLSearchParams, 
  * of "Label value" chips instead of a boxed grid of full-width selects. Labels
  * stay real <label> elements, and controls keep a 44px touch height on phones.
  */
-export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys = [], clearKeys = [], hideClear = false, announcement }: {
+export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys: disclosureKeysProp = [], collapseAll = false, clearKeys = [], hideClear = false, announcement }: {
   filters: FilterDef[];
   variant?: 'panel' | 'toolbar';
   /** Secondary controls share state, clear action and announcement with the chips. */
   disclosureKeys?: string[];
+  /** CS-097: every filter sits behind one compact "Filters" button (count of active filters). */
+  collapseAll?: boolean;
   /** Page-owned filters (e.g. lane) also reset through the unified clear action. */
   clearKeys?: string[];
   hideClear?: boolean;
@@ -57,6 +59,7 @@ export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys
   trailing?: React.ReactNode;
 }) {
   const toolbar = variant === 'toolbar';
+  const disclosureKeys = collapseAll ? filters.map((f) => f.key) : disclosureKeysProp;
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
@@ -141,12 +144,12 @@ export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys
     <div role="group" aria-label="Filters" className={toolbar ? 'mb-3 flex flex-wrap items-center gap-2' : 'mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-card p-3'}>
       {filters.filter((f) => !disclosureKeys.includes(f.key)).map(control)}
       {disclosureKeys.length ? (
-        <details open={active.some((f) => disclosureKeys.includes(f.key))} className="group w-full rounded-lg border border-line bg-card px-4">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
-            <span aria-hidden="true" className="mr-2 inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">▸</span>
-            Filters{active.length > 0 ? <span className="ml-1 font-normal text-ink-soft">({active.length} on)</span> : null}
+        <details className="group w-full min-[0px]:[&:not([open])]:w-auto">
+          <summary className={`${buttonClass('secondary', 'sm')} inline-flex min-h-11 cursor-pointer list-none gap-1.5 marker:hidden md:min-h-9 [&::-webkit-details-marker]:hidden`}>
+            <span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">▸</span>
+            Filters{active.length > 0 ? <span className="font-normal text-ink-soft">({active.length} on)</span> : null}
           </summary>
-          <div className="flex flex-wrap items-end gap-3 pb-3">{filters.filter((f) => disclosureKeys.includes(f.key)).map(control)}</div>
+          <div className="flex flex-wrap items-end gap-3 pt-3">{filters.filter((f) => disclosureKeys.includes(f.key)).map(control)}</div>
         </details>
       ) : null}
       {trailing}
