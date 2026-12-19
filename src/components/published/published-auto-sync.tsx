@@ -16,14 +16,14 @@ const ATTEMPTS_KEY = 'cs:published-autosync';
 
 type Attempts = Record<string, number>;
 
-function readAttempts(): Attempts {
+export function readAttempts(): Attempts {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(ATTEMPTS_KEY) ?? '{}') as Attempts;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch { return {}; }
 }
 
-function writeAttempts(attempts: Attempts) {
+export function writeAttempts(attempts: Attempts) {
   try { window.localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts)); } catch { /* optional */ }
 }
 

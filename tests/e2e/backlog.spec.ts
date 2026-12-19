@@ -53,12 +53,12 @@ test('a throttled Library read offers recovery instead of a server error', async
   await page.goto('/backlog');
   await expect(page.getByText('Slow down requested')).toBeVisible();
   await page.getByRole('link', { name: 'Try again' }).click();
-  await expect(page.getByRole('region', { name: 'Content Library posts' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Backlog posts' })).toBeVisible();
 });
 
 test('Content Library is the primary backlog with source, hooks, draft and safe next-post navigation', async ({ page }) => {
   await page.goto('/backlog');
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   await expect(table).toBeVisible();
   if (page.viewportSize()!.width >= 768) {
     // CS-097: hook columns are off by default and come back through the column control.
@@ -81,7 +81,7 @@ test('Backlog editor moves across page 1/2 in either direction, with private sea
   expect((await page.request.post('/api/test-control', { data: { kind: 'seed_library_pages' } })).status()).toBe(200);
   await page.goto('/backlog');
   await expect(page.getByText('57 posts · page 1 of 2')).toBeVisible();
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   const last = table.locator('[data-backlog-id]:visible').last();
   const lastId = await last.getAttribute('data-backlog-id');
   await last.getByRole('link', { name: /^Edit / }).click();
@@ -134,7 +134,7 @@ test('Backlog editor moves across page 1/2 in either direction, with private sea
 test('Backlog status reasons are visible on tap and keyboard without changing posts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/backlog');
-  const rows = page.getByRole('region', { name: 'Content Library posts' }).locator('[data-backlog-id]:visible');
+  const rows = page.getByRole('region', { name: 'Backlog posts' }).locator('[data-backlog-id]:visible');
   const first = rows.first().locator('details');
   const second = rows.nth(1).locator('details');
   await expect(first.locator('p')).toBeHidden();
@@ -154,15 +154,15 @@ test('Content Source filter narrows Library rows and preserves idea view separat
   const source = page.getByLabel('Source', { exact: true });
   const firstSource = await source.locator('option').nth(1).textContent();
   await source.selectOption({ label: firstSource! });
-  const rows = page.getByRole('region', { name: 'Content Library posts' }).locator('[data-backlog-id]:visible');
+  const rows = page.getByRole('region', { name: 'Backlog posts' }).locator('[data-backlog-id]:visible');
   await expect(rows.first()).toContainText(firstSource!);
-  await page.getByRole('link', { name: 'Ideas in Content Queue' }).click();
+  await page.getByRole('link', { name: 'Ideas' }).click();
   await expect(page.getByRole('heading', { name: 'Backlog ideas' })).toBeVisible();
 });
 
 test('Backlog search, status, sort and column controls keep private search out of URL', async ({ page }) => {
   await page.goto('/backlog');
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   await page.getByLabel('Find a post').fill('Most people negotiate the salary');
   await expect(page.getByText('1 post · page 1 of 1')).toBeVisible();
   await expect(table.locator('[data-backlog-id]:visible')).toHaveCount(1);
@@ -187,7 +187,7 @@ test('Backlog search, status, sort and column controls keep private search out o
 
 test('Backlog shows a visible title and finds the readable slug without putting it in the URL', async ({ page }) => {
   await page.goto('/backlog');
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   await expect(table.locator('[data-backlog-id]:visible').first().getByText('Negotiate scope first', { exact: true })).toBeVisible();
   await page.getByLabel('Find a post').fill('negotiate scope first');
   await expect(page.getByText('1 post · page 1 of 1')).toBeVisible();
@@ -198,7 +198,7 @@ test('Backlog shows a visible title and finds the readable slug without putting 
 test('Backlog editor is focused and the post list fits a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/backlog');
-  const region = page.getByRole('region', { name: 'Content Library posts' });
+  const region = page.getByRole('region', { name: 'Backlog posts' });
   await expect(region.locator('[data-backlog-id]:visible').first()).toBeVisible();
   await region.locator('[data-backlog-id]:visible').first().getByRole('link', { name: /^Edit / }).click();
   const panel = page.getByRole('dialog');
@@ -464,7 +464,7 @@ test('Backlog headers sort the whole inventory and a second click reverses it (C
   expect((await page.request.post('/api/test-control', { data: { kind: 'seed_library_pages' } })).status()).toBe(200);
   await page.goto('/backlog');
   await expect(page.getByText('57 posts · page 1 of 2')).toBeVisible();
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   const rows = table.locator('[data-backlog-id]:visible');
   if (page.viewportSize()!.width >= 768) {
     const cellText = async (column: number) => (await rows.first().locator('td:not(:has(input[type=checkbox]))').nth(column).textContent()) ?? '';
@@ -510,7 +510,7 @@ test('Backlog headers sort the whole inventory and a second click reverses it (C
 
 test('keyboard review: / focuses search, J/K and arrows move posts, Ctrl+S saves, Esc closes with the guard (CS-043)', async ({ page }) => {
   await page.goto('/backlog');
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   const rows = table.locator('[data-backlog-id]:visible');
   await expect(rows.nth(1)).toBeVisible();
   const firstId = await rows.nth(0).getAttribute('data-backlog-id');
@@ -568,7 +568,7 @@ test('keyboard review: / focuses search, J/K and arrows move posts, Ctrl+S saves
 
 test('bulk pass: Save & next saves, opens the next post with the cursor in the copy, and Alt+arrows move while typing (CS-047)', async ({ page }) => {
   await page.goto('/backlog');
-  const table = page.getByRole('region', { name: 'Content Library posts' });
+  const table = page.getByRole('region', { name: 'Backlog posts' });
   const rows = table.locator('[data-backlog-id]:visible');
   await expect(rows.nth(2)).toBeVisible();
   const [firstId, secondId, thirdId] = await Promise.all([0, 1, 2].map((i) => rows.nth(i).getAttribute('data-backlog-id')));

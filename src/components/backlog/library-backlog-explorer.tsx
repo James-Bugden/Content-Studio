@@ -249,7 +249,7 @@ export function LibraryBacklogExplorer({ initial, filters, canEdit = false, pest
     const q = query.toString();
     guard(() => router[nextHistoryMode()](q ? `${pathname}?${q}` : pathname, { scroll: false }));
   };
-  return <section aria-label="Browse Content Library" className="space-y-3">
+  return <section aria-label="Browse posts" className="space-y-3">
     <div className="flex flex-wrap items-center gap-3">
       <label htmlFor="library-search" className="text-sm font-medium max-md:sr-only">Find a post</label>
       <input ref={searchInput} id="library-search" type="search" aria-keyshortcuts="/" value={search} maxLength={120} readOnly={!hydrated}

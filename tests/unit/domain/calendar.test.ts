@@ -155,12 +155,23 @@ describe('slotStatus never relies on colour', () => {
   it.each([
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Published' }), '✓', 'Published'],
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Scheduled' }), '◐', 'Scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Typefully Draft' }), '◐', 'Planned'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Typefully Draft' }), '◔', 'Draft, not scheduled'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }), '◔', 'Draft, not scheduled'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Ready' }), '○', 'Not in Typefully yet'],
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'ZH Review' }), '◑', 'In review'],
     [slot({ contentId: '2026-10-01-2ND-X' }), '○', 'Open'],
     [slot({ contentId: '2026-10-01-2ND-TH', step: step('wait', 'later', 'Waiting for X') }), '·', 'Waiting for X'],
     [slot({ contentId: '2026-09-29-2ND-X', step: step('done', 'none', 'Missed') }), '×', 'Missed'],
   ])('%#: glyph %s and word %s', (s, glyph, label) => {
     expect(slotStatus(s)).toMatchObject({ glyph, label });
+  });
+});
+
+describe('status words that are not done (CS-098)', () => {
+  it('only Scheduled and Published look finished; Planned, Typefully Draft and Ready look unfinished', () => {
+    const look = (statusLabel: string) => slotStatus(filled('2026-10-01-MAIN-X', '08:00', { statusLabel })).look;
+    expect(look('Published')).toBe('published');
+    expect(look('Scheduled')).toBe('scheduled');
+    for (const label of ['Planned', 'Typefully Draft', 'Ready']) expect(look(label), label).toBe('unscheduled');
   });
 });

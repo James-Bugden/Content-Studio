@@ -136,6 +136,8 @@ export function formatTaipei(instant: string): string | null {
 
 export type PublishedRowView = {
   contentId: string;
+  /** First line of the post, used as the card heading; the ID stays secondary. */
+  hook: string;
   parentContentId: string;
   platform: Platform | null;
   platformRaw: string;
@@ -175,6 +177,7 @@ export function publishedRowView(p: ScheduledPost, revision: string, nowMs: numb
   if (!p.platform?.ok) problems.push('Platform is blank or not recognised, so this row is left out of the totals.');
   return {
     contentId: p.contentId,
+    hook: p.hook,
     parentContentId: p.parentContentId,
     platform: p.platform?.ok ? p.platform.value : null,
     platformRaw: p.platform ? (p.platform.ok ? p.platform.value : p.platform.raw) : '',

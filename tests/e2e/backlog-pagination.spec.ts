@@ -29,7 +29,7 @@ test('search pagination preserves keyboard focus while results load', async ({ p
 test('2,000 posts keep the DOM bounded with global search, filters, sort and editable cells', async ({ page }, testInfo) => {
   expect((await page.request.post('/api/test-control', { data: { kind: 'seed_library_pages', total: 2000 } })).status()).toBe(200);
   await page.goto('/backlog');
-  const region = page.getByRole('region', { name: 'Content Library posts' });
+  const region = page.getByRole('region', { name: 'Backlog posts' });
   const visibleRows = region.locator('[data-backlog-id]:visible');
   // Include the hidden responsive representation: 40 table rows + 40 cards.
   const allRows = region.locator('[data-backlog-id]');

@@ -24,7 +24,10 @@ export function PublishedCard({ row, canEdit, detailLink = true }: { row: Publis
   return (
     <article aria-label={`${row.platformRaw || 'Unknown platform'} ${row.contentId}`} className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4" data-platform={row.platformRaw}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <Heading className="font-mono text-sm font-semibold">{row.contentId}</Heading>
+        <div className="min-w-0 flex-1">
+          <Heading className="line-clamp-2 break-words text-sm font-semibold">{row.hook.trim() || row.contentId}</Heading>
+          {row.hook.trim() ? <p className="mt-0.5 break-all font-mono text-xs text-ink-soft">{row.contentId}</p> : null}
+        </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-sm font-semibold">
           <span aria-hidden="true">{row.typefullyStatus === 'Published' ? '●' : '◐'}</span>
           {row.typefullyStatus}

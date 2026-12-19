@@ -253,3 +253,16 @@ it('CS-059j: the default filter-count text is announced exactly once across pend
     await act(async () => release());
   }
 });
+
+describe('pinned filter (CS-098)', () => {
+  it('keeps Source outside the collapsed Filters block, keeps it in the URL, and counts only hidden filters', () => {
+    nav.params = new URLSearchParams('platform=X&status=ready');
+    render(<FilterBar filters={filters} variant="toolbar" collapseAll pinnedKeys={['status']} />);
+    const details = document.querySelector('details')!;
+    expect(details.contains(screen.getByLabelText('Gate status'))).toBe(false);
+    expect(details.contains(screen.getByLabelText('Target platform'))).toBe(true);
+    expect(screen.getByText('(1 on)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Gate status'), { target: { value: 'blocked' } });
+    expect(nav.push.mock.calls[0]?.[0]).toBe('/review?platform=X&status=blocked');
+  });
+});

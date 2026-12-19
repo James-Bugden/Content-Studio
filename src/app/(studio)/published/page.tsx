@@ -163,29 +163,6 @@ export default async function PublishedPage({ searchParams }: { searchParams: Pr
           <PublishedAutoSync rows={rows.map((r) => ({ contentId: r.contentId, revision: r.revision, draftId: r.draftId, status: r.typefullyStatus, finalSyncAt: r.finalSync.at, analyticsSyncAt: r.analyticsSync.at }))} />
         ) : null}
 
-        <section aria-labelledby="totals-h" className="flex flex-col gap-3">
-          <h2 id="totals-h" className="text-lg font-semibold">
-            Totals by platform
-          </h2>
-          <p className="text-sm" data-testid="totals-statement">
-            Missing values are not counted as zero: each total covers only the rows that have a value, and the rows missing are listed next to it. X and Threads are never combined.
-          </p>
-          {summary.platforms.length === 0 ? (
-            <StateView kind="empty" title="No published rows in this range" detail={`Date range: ${range}.`} nextStep={null} />
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {summary.platforms.map((s) => (
-                <SummaryTable key={s.platform} s={s} range={range} />
-              ))}
-            </div>
-          )}
-          {summary.rowsExcludedUnrecognisedPlatform > 0 || summary.rowsExcludedNoDate > 0 ? (
-            <p className="text-sm">
-              Left out of the totals: {summary.rowsExcludedUnrecognisedPlatform} with an unrecognised platform, {summary.rowsExcludedNoDate} with no readable date.
-            </p>
-          ) : null}
-        </section>
-
         {delayed.length > 0 ? (
           <section aria-labelledby="delayed-h" className="rounded-lg border border-line bg-card p-4 text-sm">
             <h2 id="delayed-h" className="font-semibold">
@@ -195,8 +172,8 @@ export default async function PublishedPage({ searchParams }: { searchParams: Pr
             <ul className="mt-2 list-disc pl-5">
               {delayed.map((v) => (
                 <li key={v.contentId}>
-                  <GuardedLink href={`/schedule/${encodeURIComponent(v.contentId)}`} className="font-mono underline">
-                    {v.contentId}
+                  <GuardedLink href={`/schedule/${encodeURIComponent(v.contentId)}`} className="underline">
+                    {v.hook.trim() || v.contentId}
                   </GuardedLink>{' '}
                   · {v.typefullyStatus.ok ? v.typefullyStatus.value : ''}
                 </li>
@@ -223,6 +200,29 @@ export default async function PublishedPage({ searchParams }: { searchParams: Pr
             </section>
           ))
         )}
+
+        <section aria-labelledby="totals-h" className="flex flex-col gap-3">
+          <h2 id="totals-h" className="text-lg font-semibold">
+            Totals by platform
+          </h2>
+          <p className="text-sm" data-testid="totals-statement">
+            Missing values are not counted as zero: each total covers only the rows that have a value, and the rows missing are listed next to it. X and Threads are never combined.
+          </p>
+          {summary.platforms.length === 0 ? (
+            <StateView kind="empty" title="No published rows in this range" detail={`Date range: ${range}.`} nextStep={null} />
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {summary.platforms.map((s) => (
+                <SummaryTable key={s.platform} s={s} range={range} />
+              ))}
+            </div>
+          )}
+          {summary.rowsExcludedUnrecognisedPlatform > 0 || summary.rowsExcludedNoDate > 0 ? (
+            <p className="text-sm">
+              Left out of the totals: {summary.rowsExcludedUnrecognisedPlatform} with an unrecognised platform, {summary.rowsExcludedNoDate} with no readable date.
+            </p>
+          ) : null}
+        </section>
       </div>
     </>
   );

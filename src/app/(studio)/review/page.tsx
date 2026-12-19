@@ -14,6 +14,7 @@ import { REVIEW_STATUS_LABEL } from '@/domain/display';
 import { isAppError } from '@/domain/errors';
 import type { QueueSummaryRow } from '@/domain/records';
 import { requireActor } from '@/lib/auth';
+import { serverEnv } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'Posts | Content Studio' };
 export const dynamic = 'force-dynamic';
@@ -84,9 +85,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   ];
   const clearHref = hrefWith(Object.fromEntries(['lane', 'page', ...filterDefs.map(f => f.key)].map(key => [key, null])));
   const resultCount = queue.totalUnfiltered === 0
-    ? 'The Content Library is empty'
+    ? 'There are no posts yet'
     : queue.total === 0
-    ? `None of the ${queue.totalUnfiltered} Library rows match these filters.`
+    ? `None of the ${queue.totalUnfiltered} posts match these filters.`
     : `Showing ${(queue.page - 1) * 25 + 1} to ${Math.min(queue.page * 25, queue.total)} of ${queue.total}${queue.total !== queue.totalUnfiltered ? ` (filtered from ${queue.totalUnfiltered})` : ''}`;
 
   return (
@@ -140,7 +141,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           ) : null}
         </nav>
 
-        <FilterBar announcement={resultCount} clearKeys={['lane']} hideClear={queue.total === 0 && queue.totalUnfiltered > 0} variant="toolbar" collapseAll filters={filterDefs} />
+        <FilterBar announcement={resultCount} clearKeys={['lane']} hideClear={queue.total === 0 && queue.totalUnfiltered > 0} variant="toolbar" collapseAll pinnedKeys={['src']} filters={filterDefs} />
 
         {queue.scheduleUnavailable ? (
           <StateView
@@ -152,7 +153,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         ) : null}
 
         {queue.totalUnfiltered === 0 ? (
-          <StateView announce={false} kind="empty" title="The Content Library is empty" detail="There are no rows to review. New drafts appear here after they are added to the Sheet." nextStep={null} />
+          <StateView announce={false} kind="empty" title="There are no posts yet" detail="There is nothing to review. New drafts appear here after they are added to Content Studio." nextStep={null} />
         ) : queue.total === 0 ? (
           <StateView
             kind="no_match"
@@ -207,7 +208,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               </span>
               <span className="font-semibold">Sources</span>
               <span className="text-ink-soft">
-                ({summary.length} {summary.length === 1 ? 'source' : 'sources'}, from Content Queue Summary)
+                ({summary.length} {summary.length === 1 ? 'source' : 'sources'})
               </span>
             </summary>
             <ul className="grid gap-2 pb-3 sm:grid-cols-2">
@@ -224,6 +225,11 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               ))}
             </ul>
           </details>
+        ) : null}
+        {actor.role === 'owner' && serverEnv().CS_CONTENT_STORE === 'db' ? (
+          <p className="text-sm">
+            <GuardedLink href="/reconcile#markdown-import" className="underline">Import posts from a Markdown master</GuardedLink>
+          </p>
         ) : null}
       </div>
     </>
