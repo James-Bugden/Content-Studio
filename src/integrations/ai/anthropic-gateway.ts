@@ -29,7 +29,7 @@ export function effortFor(task: AiTaskName): 'low' | 'medium' | 'high' { return 
 
 /** The one SDK surface this adapter uses, so tests can inject a fake. */
 export type MessagesApi = {
-  create(body: MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal }): PromiseLike<BetaMessage>;
+  create(body: MessageCreateParamsNonStreaming, options?: { signal?: AbortSignal; timeout?: number }): PromiseLike<BetaMessage>;
 };
 
 export function mapProviderError(error: unknown): ErrorCode | 'cancelled' {
@@ -84,7 +84,7 @@ export class AnthropicAiGateway implements AiGateway {
             system: req.system,
             messages: req.messages,
           },
-          signal ? { signal } : undefined,
+          signal || task.timeoutMs ? { ...(signal ? { signal } : {}), ...(task.timeoutMs ? { timeout: task.timeoutMs } : {}) } : undefined,
         );
       } catch (error) {
         const mapped = mapProviderError(error);

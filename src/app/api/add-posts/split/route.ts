@@ -6,6 +6,7 @@ import { requireMutation } from '@/lib/auth';
 import { errorResponse, resultResponse } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 180;
 
 /**
  * Add posts, step 1 (#264). Sends the pasted notes to the model once and returns proposals.

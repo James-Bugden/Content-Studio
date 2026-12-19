@@ -140,6 +140,8 @@ export type AiTask<T, I = unknown> = {
   /** Semantic problems, by path only (e.g. out-of-range, duplicate). Empty means valid. */
   validate?(value: T, input: I): string[];
   maxOutputTokens: number;
+  /** Per-call time limit for long, non-streamed outputs. Default: the adapter's own limit. */
+  timeoutMs?: number;
 };
 
 export type AiMeta = {

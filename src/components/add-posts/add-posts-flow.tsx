@@ -99,13 +99,13 @@ export function AddPostsFlow({ sources }: { sources: string[] }) {
       const response = await fetch('/api/add-posts/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ operationId: operation.current.id, source: proposal.source.name,
           posts: chosen.map(({ platform, theme, pairKey, hook, copy }) => ({ platform, theme, pairKey, hook, copy })) }) });
-      const result = await response.json().catch(() => null) as { ok?: boolean; count?: number; sourceKey?: string; message?: string; reason?: string } | null;
+      const result = await response.json().catch(() => null) as { ok?: boolean; count?: number; blocked?: number; sourceKey?: string; message?: string; reason?: string } | null;
       if (!response.ok || !result?.ok || typeof result.count !== 'number' || !result.sourceKey) {
         setNotice({ tone: 'error', text: `${result?.message ?? 'The posts were not added.'} Your selection is kept. Try again.` });
         return;
       }
       setDone(true);
-      router.push(`/review?src=${result.sourceKey}&lane=review&added=${result.count}`);
+      router.push(`/review?src=${result.sourceKey}&lane=review&added=${result.count}${result.blocked ? `&held=${result.blocked}` : ''}`);
     } catch {
       setNotice({ tone: 'error', text: 'Could not confirm that the posts were added. Try again: the same request is safe to repeat.' });
     } finally { inFlight.current = false; setBusy(false); }

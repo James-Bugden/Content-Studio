@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import {
-  ADD_POSTS_MAX_POSTS, BANNED_WORDS, confirmRequestSchema, sourceMatchKey, splitOutputSchema, textProblem,
+  ADD_POSTS_MAX_COPY_CHARS, ADD_POSTS_MAX_POSTS, BANNED_WORDS, confirmRequestSchema, sourceMatchKey, splitOutputSchema, textProblem,
   type ConfirmRequest, type PreviewPost, type ProposedPost, type SplitOutput, type SplitRequest,
 } from '@/domain/add-posts';
 import type { ErrorCode } from '@/domain/errors';
@@ -43,10 +43,13 @@ export function postProblems(posts: readonly ProposedPost[], platforms?: readonl
   return problems;
 }
 
+// Post copy limit after clean-up: the confirm step enforces the same limit.
 export const ADD_POSTS_TASK: AiTask<SplitOutput, SplitInput> = {
   name: 'add_posts',
   promptVersion: 'add_posts.v1',
   maxOutputTokens: 16_000,
+  // A full chapter can need several thousand output tokens; the default 45 s would cut it off and still be charged.
+  timeoutMs: 170_000,
   system: [
     'You turn a book chapter or a writer\'s own notes into draft social posts about careers and hiring, for a human to review.',
     `Propose at most ${ADD_POSTS_MAX_POSTS} posts in total. One idea per post. Skip anything that is not a usable idea; do not pad.`,
@@ -73,7 +76,8 @@ export const ADD_POSTS_TASK: AiTask<SplitOutput, SplitInput> = {
       return { ...p, hook, copy };
     }),
   }),
-  validate: (value, input) => postProblems(value.posts, input.platforms),
+  validate: (value, input) => [...postProblems(value.posts, input.platforms),
+    ...value.posts.flatMap((p, i) => p.copy.length > ADD_POSTS_MAX_COPY_CHARS ? [`posts.${i}.copy: too long`] : [])],
 };
 
 const DUPLICATE_SIMILARITY = 0.8;
@@ -181,7 +185,7 @@ export function newPostCells(post: ProposedPost, source: string, pairKey: string
 }
 
 export type CreateOutcome =
-  | { ok: true; count: number; source: string; sourceKey: string; replayed: boolean }
+  | { ok: true; count: number; blocked: number; source: string; sourceKey: string; replayed: boolean }
   | { ok: false; code: ErrorCode; reason?: string };
 
 export async function createPosts(args: { repo: ContentRepository; actor: Actor; request: ConfirmRequest; sourceKey: (name: string) => string }): Promise<CreateOutcome> {
@@ -202,6 +206,7 @@ export async function createPosts(args: { repo: ContentRepository; actor: Actor;
     const sourceSlug = slugify(source.name, 'notes').slice(0, 24);
     const pairKeys = new Map<string, string>();
     const ids = nextLibraryIds(library, posts.length, attempt * 50);
+    let blocked = 0;
     const rows = posts.map((post, i) => {
       // One pair key per idea in this batch, prefixed with the source so it cannot join an unrelated post.
       let key = pairKeys.get(post.pairKey);
@@ -213,12 +218,15 @@ export async function createPosts(args: { repo: ContentRepository; actor: Actor;
         pairKeys.set(post.pairKey, key);
       }
       let slug = slugify(post.hook, ids[i]!.toLowerCase());
-      for (let n = 2; slugs.has(slug); n += 1) slug = `${slugify(post.hook, ids[i]!.toLowerCase())}-${n}`;
+      if (slugs.has(slug)) slug = `${slug}-${post.platform.toLowerCase()}`;
+      for (let n = 2; slugs.has(slug); n += 1) slug = `${slugify(post.hook, ids[i]!.toLowerCase())}-${post.platform.toLowerCase()}-${n}`;
       slugs.add(slug);
-      return { id: ids[i]!, cells: newPostCells(post, source.name, key, slug, duplicateOf(post, existing) !== null) };
+      const duplicate = duplicateOf(post, existing) !== null;
+      if (duplicate) blocked += 1;
+      return { id: ids[i]!, cells: newPostCells(post, source.name, key, slug, duplicate) };
     });
     const result = await args.repo.createLibraryPosts({ operationId, actor: args.actor, source: source.name, contentHash, rows });
-    if (result.ok) return { ok: true, count: result.value.ids.length, source: source.name, sourceKey: args.sourceKey(source.name), replayed: result.replayed };
+    if (result.ok) return { ok: true, count: result.value.ids.length, blocked, source: source.name, sourceKey: args.sourceKey(source.name), replayed: result.replayed };
     // An ID taken by a concurrent writer: read again and allocate past it. Nothing was written.
     if (result.code === 'CONFLICT' && result.details?.reason === 'library_id_already_used') continue;
     return { ok: false, code: result.code, ...(typeof result.details?.reason === 'string' ? { reason: result.details.reason } : {}) };

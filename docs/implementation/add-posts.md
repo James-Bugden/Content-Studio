@@ -38,6 +38,13 @@ the post would land in Blocked), pair key prefixed with the source so it cannot 
   so a retry or double click replays the stored result and creates nothing new. The same key with different content is a
   conflict.
 
+## Known: no Drive link
+
+A new post has no Drive Markdown link (none is invented). Like any existing post without one, Fix issues lists it as
+"no Drive master link" (attention), and once its body is edited the item becomes blocking until a link is restored.
+Adding many posts therefore adds that many attention items. Changing this needs an owner decision about how
+unlinked posts should be treated, so it is left as is.
+
 ## Migrations (not applied by the builder)
 
 Both are additive and idempotent; RLS is on for every table touched and the function is service role only.

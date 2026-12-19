@@ -9,6 +9,8 @@ import { FakeAiGateway } from '@/integrations/ai/fake-gateway';
 import { runTask } from '@/integrations/ai/pipeline';
 import { FakeAiUsageRepository } from '@/integrations/supabase/fake-ai-usage';
 import { SupabaseContentRepository } from '@/integrations/supabase/content-repository';
+import { FakeDriveGateway } from '@/integrations/google/fake-drive';
+import { MarkdownExporter } from '@/application/markdown-export';
 import { FakeContentDb } from '@/integrations/supabase/fake-content-db';
 import { validateContentRow } from '@/integrations/supabase/content-row-schema';
 import * as events from '@/observability/events';
@@ -279,6 +281,32 @@ describe('ADD-2/ADD-3 create', () => {
     const fresh = await repo.getLibrary(record.value.libraryId);
     const edited = await repo.updateLibrary({ operationId: 'synthetic-edit-op-0001', actor: owner, target: { libraryId: record.value.libraryId }, expectedRevision: fresh.revision, patch: { currentHook: 'Edited hook' } });
     expect(edited).toMatchObject({ ok: true });
+  });
+  it('Markdown export treats an edited new post like any unlinked post: it saves, and export reports a missing Drive link', async () => {
+    const { repo, db, out } = await proposals();
+    await createPosts({ repo, actor: owner, request: confirmBody(out.posts), sourceKey });
+    const record = (await repo.listLibrary()).find(r => r.value.contentSource === 'Synthetic Notes Book')!;
+    await repo.updateLibrary({ operationId: 'synthetic-edit-op-0002', actor: owner, target: { libraryId: record.value.libraryId }, expectedRevision: record.revision, patch: { draftContent: 'Edited body of the new post.' } });
+    expect(await db.pendingMarkdownExports()).toEqual([]);
+    const exporter = new MarkdownExporter(repo, new FakeDriveGateway(), db);
+    await expect(exporter.run()).resolves.not.toThrow();
+    // Same outcome as any existing post with no Drive link: the edit is saved; export names the missing link.
+    const link = await db.getPost('library', record.value.libraryId);
+    expect(link).toMatchObject({ source_markdown_url: '', source_master_file_url: '' });
+    expect(await exporter.status()).toMatchObject([{ libraryId: record.value.libraryId, reason: 'markdown_missing', recovery: 'restore_markdown_link' }]);
+  });
+  it('a ticked duplicate is reported as held back, and lands outside To review', async () => {
+    const env = setup();
+    const item = (await longExisting(env)).value;
+    const { out } = await proposals(env, { source: item.contentSource, text: `${item.draftContent}\n\nAnother idea that is long enough to be proposed on its own merits, with plenty of words.`, platforms: ['LinkedIn'] });
+    const result = await createPosts({ repo: env.repo, actor: owner, request: confirmBody(out.posts, { source: item.contentSource }), sourceKey });
+    expect(result).toMatchObject({ ok: true, blocked: 1 });
+    const dup = out.posts.find(p => p.duplicateOf)!;
+    const fresh = out.posts.find(p => !p.duplicateOf)!;
+    const queue = await loadReviewQueue(env.repo, parseReviewFilters({ lane: 'review', src: sourceKey(item.contentSource) }));
+    const hooks = queue.cards.filter(c => c.libraryId !== 'SYN-L001').map(c => c.hook);
+    expect(hooks).toContain(fresh.hook);
+    expect(hooks.filter(h => h === dup.hook)).toHaveLength(0);
   });
   it('a read-only repository refuses to create', async () => {
     const db = new FakeContentDb();

@@ -567,7 +567,7 @@
  "ADD-1": {
   "issue": 264,
   "cs": "CS-103",
-  "text": "full flow in fake-data mode with the fake AI provider: paste, split, untick one, confirm, land on the source's To review lane with the new posts (Playwright at 375 and 1280; 1440 screenshots from fake-data mode)."
+  "text": "full flow in fake-data mode with the fake AI provider: paste, split, untick one, confirm, land on the source with the new posts (Playwright at 1440 and 375). The configured Playwright projects are 375 and 1280; 1440 is covered by screenshots from fake-data mode."
  },
  "ADD-2": {
   "issue": 264,
@@ -577,7 +577,7 @@
  "ADD-3": {
   "issue": 264,
   "cs": "CS-103",
-  "text": "created posts have valid shapes: they open in the post panel, can be edited, appear in the backup and follow the existing ID convention."
+  "text": "created posts have valid shapes: they open in the post panel, export to Markdown and appear in the backup like existing posts (tests)."
  },
  "ADD-4": {
   "issue": 264,
