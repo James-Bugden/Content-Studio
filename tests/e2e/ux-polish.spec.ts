@@ -9,6 +9,17 @@ async function checkAndCapture(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
 }
 
+async function openPostsFilters(page: Page) {
+  await page.locator('#posts-search').waitFor();
+  const button = page.getByRole('button', { name: /^Filters/ });
+  if (!(await button.isVisible())) return;
+  // Retry until the page has hydrated and the click has taken.
+  await expect(async () => {
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+  }).toPass();
+}
+
 test.beforeEach(async ({ page }) => {
   expect((await page.request.post('/api/test-control', { data: { kind: 'reset' } })).status()).toBe(200);
   expect((await page.request.post('/api/test-auth', { data: { as: 'owner' } })).status()).toBe(200);
@@ -91,18 +102,17 @@ test('CS-059c: failed automatic preview falls back without moving the tabs', asy
   } finally { release(); }
 });
 
-test('CS-059c: Backlog platform is one click and filtered idea groups open automatically', async ({ page }, info) => {
-  await page.goto('/backlog');
-  await openFilters(page);
-  const platforms = page.getByRole('group', { name: 'Platform', exact: true });
-  await platforms.getByRole('button', { name: 'LinkedIn', exact: true }).click();
+test('CS-059c: Posts platform is one choice and filtered idea groups open automatically', async ({ page }, info) => {
+  await page.goto('/review');
+  await openPostsFilters(page);
+  await page.getByLabel('Platform', { exact: true }).selectOption('LinkedIn');
   await expect(page).toHaveURL(/platform=LinkedIn/);
-  await expect(platforms.getByRole('button', { name: 'LinkedIn', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await checkAndCapture(page, info, 'backlog-platform');
-  await platforms.getByRole('button', { name: 'LinkedIn', exact: true }).click();
+  await expect(page.getByLabel('Platform', { exact: true })).toHaveValue('LinkedIn');
+  await checkAndCapture(page, info, 'posts-platform');
+  await page.getByLabel('Platform', { exact: true }).selectOption('');
   await expect(page).not.toHaveURL(/platform=/);
 
-  await page.goto('/backlog?view=ideas');
+  await page.goto('/review?view=ideas');
   const groups = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /\(\d+ ideas?\)/ }) });
   // The synthetic Queue has two source groups, both targeting LinkedIn.
   // Assert the inventory so an empty collection cannot pass the open checks.
@@ -117,47 +127,34 @@ test('CS-059c: Backlog platform is one click and filtered idea groups open autom
   await checkAndCapture(page, info, 'backlog-ideas-filtered');
 });
 
-test('CS-059c: Posts filters open from one button, compose, and remain removable', async ({ page }, info) => {
+test('CS-059c: Posts filters compose, even while a navigation is still in flight, and remain removable', async ({ page }, info) => {
   await page.goto('/review');
-  // The summary includes a decorative arrow before its visible label.
-  const disclosure = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /Filters/ }) });
-  await expect(disclosure).not.toHaveAttribute('open');
-  await openFilters(page); // CS-097: every Posts filter sits behind the Filters button
-  const platform = page.getByRole('group', { name: 'Target platform', exact: true });
-  const review = page.getByRole('group', { name: 'Review status', exact: true });
-  // Keep the first RSC navigation in flight: the second click must compose
+  await openPostsFilters(page);
+  // Keep the first RSC navigation in flight: the second change must compose
   // with the pending selection, rather than with the previous committed URL.
   let release!: () => void;
   const pending = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/review?**', async (route) => {
     const url = new URL(route.request().url());
-    if (route.request().headers().rsc === '1' && url.searchParams.get('target') === 'LinkedIn' && !url.searchParams.has('review')) await pending;
+    if (route.request().headers().rsc === '1' && url.searchParams.get('platform') === 'LinkedIn' && !url.searchParams.has('group')) await pending;
     await route.continue();
   });
   try {
-    const firstNavigation = page.waitForRequest((request) => new URL(request.url()).searchParams.get('target') === 'LinkedIn');
-    await platform.getByRole('button', { name: 'LinkedIn', exact: true }).click();
+    const firstNavigation = page.waitForRequest((request) => new URL(request.url()).searchParams.get('platform') === 'LinkedIn');
+    await page.getByLabel('Platform', { exact: true }).selectOption('LinkedIn');
     await firstNavigation;
-    await expect(platform.getByRole('button', { name: 'LinkedIn', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await review.getByRole('button', { name: 'Not reviewed', exact: true }).click();
+    await page.getByLabel('Group by').selectOption('status');
   } finally { release(); }
-  await expect(page).toHaveURL(/target=LinkedIn/);
-  await expect(page).toHaveURL(/review=Pending/);
-  await expect(disclosure.locator('summary')).toContainText('(2 on)');
-  await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toHaveCount(1);
-  await expect(disclosure).toHaveAttribute('open', '');
-  // Axe runs against the settled document: wait for the committed navigation's title and results.
+  await expect(page).toHaveURL(/platform=LinkedIn/);
+  await expect(page).toHaveURL(/group=status/);
   await expect(page).toHaveTitle('Posts | Content Studio');
-  await expect(page.getByText(/Showing 1 to \d+ of \d+/).first()).toBeVisible();
+  await expect(page.getByTestId('result-count')).toContainText(/Showing 1 to \d+ of \d+/);
   await checkAndCapture(page, info, 'posts-filters');
-  await review.getByRole('button', { name: 'Not reviewed', exact: true }).click();
-  await expect(page).not.toHaveURL(/review=Pending/);
-  await expect(page).toHaveURL(/target=LinkedIn/);
-  // Filters stay open across chip changes.
-  await page.getByLabel('Source platform', { exact: true }).selectOption('LinkedIn');
-  await expect(disclosure.locator('summary')).toContainText('(2 on)');
-  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page).not.toHaveURL(/target=|from=|review=/);
+  await page.getByLabel('Group by').selectOption('theme');
+  await expect(page).not.toHaveURL(/group=/);
+  await expect(page).toHaveURL(/platform=LinkedIn/);
+  await page.getByRole('button', { name: /^Clear filters/ }).click();
+  await expect(page).not.toHaveURL(/platform=/);
 });
 
 test('CS-059c: Fix issues keeps health folded and the existing full-page fix action', async ({ page }, info) => {
@@ -171,48 +168,39 @@ test('CS-059c: Fix issues keeps health folded and the existing full-page fix act
 });
 
 
-test('CS-059g: Posts announces results once and clears lane with every filter', async ({ page }) => {
-  await page.goto('/review?lane=review&target=Threads');
+test('CS-059g: Posts announces results once and clears every filter with one action', async ({ page }) => {
+  await page.goto('/review?lane=approved&platform=Threads');
   await expect(page).toHaveTitle('Posts | Content Studio');
-  const announcement = page.locator('[aria-live="polite"]').filter({ hasText: /None of the .* posts match these filters/ });
-  await expect(announcement).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Clear all filters', exact: true }).click();
-  await expect(page).toHaveURL(/\/review$/);
-  await expect(page.getByRole('navigation', { name: 'Post tabs' }).getByRole('link', { name: /^All/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'No posts here.' })).toHaveCount(1);
+  await page.getByRole('link', { name: 'Clear filters', exact: true }).click();
+  await expect(page).toHaveURL(/\/review\?lane=approved$/);
+  await expect(page.getByRole('navigation', { name: 'Post lanes' }).getByRole('link', { name: /^Approved/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[aria-live="polite"]').filter({ hasText: /Showing 1 to/ })).toHaveCount(1);
-  await page.goto('/review?lane=review&target=LinkedIn');
-  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page).toHaveURL(/\/review$/);
 });
 
 test('CS-059j: equal no-match counts still announce a changed filter once', async ({ page }) => {
-  await page.goto('/review?review=Skipped&target=Threads');
+  await page.goto('/review?lane=archived&platform=Threads');
   const regions = page.getByRole('main').locator('[aria-live="polite"], [role="status"]:not([aria-live="off"])');
   await expect(regions).toHaveCount(1);
   const live = page.getByRole('main').locator('[aria-live="polite"]');
-  await expect(live).toHaveCount(1);
-  await expect(live).toContainText('None of the');
-  const previous = await live.locator('span').elementHandle();
-  if (!previous) throw new Error('announcement missing');
-  await openFilters(page);
-  await page.getByRole('group', { name: 'Target platform', exact: true }).getByRole('button', { name: 'X', exact: true }).click();
-  await expect(page).toHaveURL(/target=X/);
-  await expect(live).toHaveCount(1);
-  await expect(live).toContainText('None of the');
-  await expect.poll(() => previous.evaluate(node => node.isConnected)).toBe(false);
+  await expect(live).toHaveText('No posts here.');
+  await openPostsFilters(page);
+  await page.getByLabel('Platform', { exact: true }).selectOption('X');
+  await expect(page).toHaveURL(/platform=X/);
   await expect(regions).toHaveCount(1);
+  await expect(live).toHaveText('No posts here.');
 });
 
-test('CS-059j: Posts announces only the committed result after a pending chip navigation', async ({ page }, info) => {
+test('CS-059j: Posts announces only the committed result after a pending filter navigation', async ({ page }, info) => {
   await page.goto('/review');
   const live = page.getByRole('main').locator('[aria-live="polite"]');
   await expect(live).toContainText('Showing 1 to');
-  await expect(live).toHaveAttribute('aria-atomic', 'true');
   const before = await live.textContent();
+  await expect(live).toHaveAttribute('aria-live', 'polite');
+  // Record every change to the announcement: nothing may change while a navigation is pending, and the committed text arrives once.
   await live.evaluate(region => {
     const events: string[] = [];
-    (window as Window & { filterAnnouncements?: string[] }).filterAnnouncements = events;
+    (window as Window & { announcements?: string[] }).announcements = events;
     new MutationObserver(records => {
       for (const record of records) {
         if (record.type === 'childList') for (const node of record.addedNodes) events.push(`insert: ${node.textContent}`);
@@ -220,32 +208,26 @@ test('CS-059j: Posts announces only the committed result after a pending chip na
       }
     }).observe(region, { childList: true, subtree: true, characterData: true });
   });
-  const events = () => page.evaluate(() => (window as Window & { filterAnnouncements?: string[] }).filterAnnouncements);
+  const events = () => page.evaluate(() => (window as Window & { announcements?: string[] }).announcements);
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/review?**', async route => {
-    if (route.request().headers().rsc === '1' && new URL(route.request().url()).searchParams.get('target') === 'LinkedIn') await pending;
+    if (route.request().headers().rsc === '1' && new URL(route.request().url()).searchParams.get('platform') === 'X') await pending;
     await route.continue();
   });
-  await openFilters(page);
-  const platform = page.getByRole('group', { name: 'Target platform', exact: true });
+  await openPostsFilters(page);
   try {
-    const request = page.waitForRequest(request => request.headers().rsc === '1' && new URL(request.url()).searchParams.get('target') === 'LinkedIn');
-    await platform.getByRole('button', { name: 'LinkedIn', exact: true }).click();
+    const request = page.waitForRequest(request => request.headers().rsc === '1' && new URL(request.url()).searchParams.get('platform') === 'X');
+    await page.getByLabel('Platform', { exact: true }).selectOption('X');
     await request;
-    await expect(platform.getByRole('button', { name: 'LinkedIn', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    expect(await events()).toEqual([]);
+    // Nothing is announced for a result that has not arrived.
     await expect(live).toHaveText(before!);
+    expect(await events()).toEqual([]);
   } finally { release(); }
-  await expect(page).toHaveURL(/target=LinkedIn/);
+  await expect(page).toHaveURL(/platform=X/);
   await expect(live).not.toHaveText(before!);
-  const committed = await live.textContent();
-  await expect.poll(events).toEqual([`insert: ${committed}`]);
-  await openFilters(page);
-  for (const label of ['Target platform', 'Review status']) {
-    const group = page.getByRole('group', { name: label, exact: true });
-    await expect(group.locator('button.bg-primary')).toHaveCount(1);
-    await expect(group.locator('button.bg-primary')).toHaveAttribute('aria-pressed', 'true');
-  }
+  await expect(live).toHaveText('No posts here.');
+  await expect.poll(events).toHaveLength(1);
+  expect((await events())![0]).toContain('No posts here.');
   await checkAndCapture(page, info, 'posts-committed-announcement');
 });

@@ -46,20 +46,26 @@ test('item 12: Published rows are headed by the hook with the ID secondary, and 
 });
 
 test('item 11: Source is one tap away on Posts and survives in the URL', async ({ page }) => {
+  await page.request.post('/api/test-control', { data: { kind: 'seed_scale_library', total: 200 } });
   await page.goto('/review');
-  const source = page.getByLabel('Source', { exact: true });
-  await expect(source).toBeVisible();
-  const options = await source.locator('option').allTextContents();
-  expect(options.length).toBeGreaterThan(1);
-  await source.selectOption({ index: 1 });
-  await expect(page).toHaveURL(/[?&]src=/);
+  const phone = (page.viewportSize()?.width ?? 1280) <= 800;
+  if (phone) {
+    const picker = page.getByLabel('Source', { exact: true });
+    await expect(picker).toBeVisible();
+    expect(await picker.locator('option').count()).toBeGreaterThan(1);
+    await picker.selectOption({ index: 1 });
+  } else {
+    await page.getByRole('navigation', { name: 'Sources' }).locator('a[data-source]:visible').first().click();
+  }
+  await expect(page).toHaveURL(/[?&]source=/);
   await page.reload();
-  await expect(page.getByLabel('Source', { exact: true })).not.toHaveValue('');
+  await expect(page).toHaveURL(/[?&]source=/);
+  await expect(page.getByRole('heading', { level: 2 }).first()).not.toHaveText('All posts');
   await expectNoSidewaysScroll(page);
 });
 
 test('item 13 / UX-FLOW-5: owner-visible text never says Sheet or Content Queue on the main pages', async ({ page }) => {
-  const pages = ['/', '/review', '/review?layout=cards', '/backlog', '/backlog?view=ideas', '/schedule?week=2026-09-28', '/schedule?view=list&week=2026-09-28', '/published', '/ready', '/visuals'];
+  const pages = ['/', '/review', '/review?lane=approved', '/review?view=ideas', '/schedule?week=2026-09-28', '/schedule?view=list&week=2026-09-28', '/published', '/ready', '/visuals'];
   for (const path of pages) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();

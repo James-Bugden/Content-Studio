@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Make the Sheet-backed Backlog fast to scan and trustworthy about publishing readiness, while preserving the owner-only editing and canonical Sheet, Drive and Typefully boundaries. This plan complements the existing combined-product `_build_plan/prd.md` without replacing it.
+Make the Sheet-backed Backlog fast to scan and trustworthy about publishing readiness, while preserving the owner-only editing and canonical Sheet, Drive and Typefully boundaries. This plan complements the existing combined-product PRD (`_build_plan/prd-2026-09-unified-content-operations.md`) without replacing it.
 
 ## Scope
 

@@ -26,28 +26,22 @@ test('shared states, route loading, AI errors and stale metadata are accessible'
   expect(errors).toEqual([]);
 });
 
-test('Backlog distinguishes search loading, error, retry and no match', async ({ page }) => {
-  await page.goto('/backlog');
-  const input = page.getByRole('searchbox', { name: 'Find a post' });
-  await page.route('**/api/backlog/search', async (route) => {
-    await route.fulfill({ status: 503, json: { ok: false, code: 'PROVIDER_UNAVAILABLE' } });
-  });
-  await input.fill('synthetic-no-such-post');
-  await expect(page.locator('[data-state="loading"]')).toBeVisible();
-  await expect(page.locator('[data-state="provider_error"]')).toContainText('Your search text is kept here.');
-  await expect(input).toHaveValue('synthetic-no-such-post');
-  await expect(page.locator('[data-backlog-id]:visible')).toHaveCount(0);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.unroute('**/api/backlog/search');
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+test('Posts distinguishes no match from a failed read, and keeps the search text', async ({ page }) => {
+  await page.goto('/review?q=synthetic-no-such-post');
   await expect(page.locator('[data-state="no_match"]')).toBeVisible();
-  await expect(page.locator('[data-backlog-id]:visible')).toHaveCount(0);
+  await expect(page.locator('#posts-search')).toHaveValue('synthetic-no-such-post');
+  await expect(page.locator('[data-post-id]:visible')).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await input.fill('');
-  await expect(page.locator('[data-backlog-id]:visible').first()).toBeVisible();
+  expect((await page.request.post('/api/test-control', { data: { kind: 'fail', provider: 'sheet', op: 'read', tab: 'Content Library', code: 'PROVIDER_UNAVAILABLE' } })).ok()).toBe(true);
+  await page.goto('/review?q=synthetic-no-such-post');
+  await expect(page.locator('[data-state="provider_error"]')).toBeVisible();
+  await expect(page.locator('[data-state="no_match"]')).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.goto('/review?q=synthetic-no-such-post');
+  await expect(page.locator('[data-state="no_match"]')).toBeVisible();
 });
 
-for (const path of ['/backlog?source=synthetic-no-such-source', '/backlog?view=ideas&source=synthetic-no-such-source', '/review?target=Threads&review=Skipped', '/published?platform=LinkedIn']) {
+for (const path of ['/review?source=synthetic-no-such-source', '/review?view=ideas&source=synthetic-no-such-source', '/review?lane=archived&platform=Threads', '/published?platform=LinkedIn']) {
   test(`${path}: empty filtered results use a shared state`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator('[data-state="no_match"], [data-state="empty"]').first()).toBeVisible();
@@ -56,7 +50,7 @@ for (const path of ['/backlog?source=synthetic-no-such-source', '/backlog?view=i
 }
 
 for (const [path, tab] of [
-  ['/backlog?view=ideas', 'Content Queue'], ['/review', 'Content Library'], ['/ready', 'Ready Queue'],
+  ['/review?view=ideas', 'Content Queue'], ['/review', 'Content Library'], ['/ready', 'Ready Queue'],
   ['/schedule', 'Content Schedule'], ['/published', 'Content Schedule'], ['/visuals', 'Content Library'],
 ] as const) {
   test(`${path}: a failed read is an error, never an empty list`, async ({ page }) => {
@@ -80,9 +74,8 @@ test('Fix issues keeps unreadable sources distinct from everything agreeing', as
 });
 
 for (const [path, request] of [
-  ['/backlog?post=SYN-L001', '**/api/library/SYN-L001/editor'],
   ['/review?post=SYN-L001', '**/api/panel/post/SYN-L001'],
-  ['/backlog?view=ideas&queue=SYN-L001', '**/api/backlog/SYN-L001'],
+  ['/review?view=ideas&queue=SYN-L001', '**/api/backlog/SYN-L001'],
   ['/schedule?slot=2026-10-01-MAIN-LI', '**/api/panel/slot/2026-10-01-MAIN-LI'],
 ] as const) {
   test(`${path}: a network failure leaves editor loading for the shared error`, async ({ page }) => {

@@ -15,10 +15,10 @@ test.beforeEach(async ({ page }) => {
 for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 900 }]) {
   test(`options appear in the panel, More options appends, Make image renders (${viewport.name})`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/backlog');
-    const rows = page.locator('[data-backlog-id]:visible');
+    await page.goto('/review');
+    const rows = page.locator('[data-post-id]:visible');
     await expect(rows.first()).toBeVisible();
-    const id = (await rows.first().getAttribute('data-backlog-id'))!;
+    const id = (await rows.first().getAttribute('data-post-id'))!;
     // One AI call per post: the check stores the verdict and the options.
     const current = (await (await page.request.get(`/api/images?id=${id}`)).json()).image;
     const checked = await page.request.post('/api/images', { headers: { origin: new URL(page.url()).origin }, data: {
@@ -27,8 +27,8 @@ for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'des
     expect(checked.status()).toBe(200);
     expect((await checked.json()).image.options).toHaveLength(3);
 
-    await page.goto('/backlog');
-    await page.locator(`[data-backlog-id="${id}"]:visible`).getByRole('link', { name: /^Edit / }).click();
+    await page.goto('/review');
+    await page.locator(`[data-post-id="${id}"]:visible`).locator('a[aria-haspopup="dialog"]').first().click();
     const panel = page.getByRole('dialog');
     const list = panel.getByRole('list', { name: 'Sketch options' });
     await expect(list).toBeVisible();
@@ -62,16 +62,16 @@ for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'des
 }
 
 test('a refused cap shows the existing message and keeps the options', async ({ page }) => {
-  await page.goto('/backlog');
-  const rows = page.locator('[data-backlog-id]:visible');
+  await page.goto('/review');
+  const rows = page.locator('[data-post-id]:visible');
   await expect(rows.first()).toBeVisible();
-  const id = (await rows.first().getAttribute('data-backlog-id'))!;
+  const id = (await rows.first().getAttribute('data-post-id'))!;
   const current = (await (await page.request.get(`/api/images?id=${id}`)).json()).image;
   await page.request.post('/api/images', { headers: { origin: new URL(page.url()).origin }, data: {
     action: 'check', libraryId: id, expectedRevision: current.revision, operationId: 'sketch_options_cap_check',
   } });
-  await page.goto('/backlog');
-  await page.locator(`[data-backlog-id="${id}"]:visible`).getByRole('link', { name: /^Edit / }).click();
+  await page.goto('/review');
+  await page.locator(`[data-post-id="${id}"]:visible`).locator('a[aria-haspopup="dialog"]').first().click();
   const panel = page.getByRole('dialog');
   const list = panel.getByRole('list', { name: 'Sketch options' });
   await expect(list.getByRole('listitem')).toHaveCount(3);

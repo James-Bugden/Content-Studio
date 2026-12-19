@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
   expect((await page.request.post('/api/test-auth', { data: { as: 'owner' } })).status()).toBe(200);
 });
 
+const lanes = (page: Page) => page.getByRole('navigation', { name: 'Post lanes' });
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 800;
 
 async function expectNoSidewaysScroll(page: Page) {
@@ -26,79 +27,63 @@ async function expectFirstCardOnFirstScreen(page: Page, selector: string) {
   expect(fits.length, `a full card inside ${height}px: ${JSON.stringify(boxes.slice(0, 2))}`).toBeGreaterThanOrEqual(1);
 }
 
-test('UX-LIST-2: Posts shows a full post card on the first screen', async ({ page }) => {
+test('UX-LIST-2: Posts shows a full post row on the first screen', async ({ page }) => {
   await page.goto('/review');
   await expect(page.getByRole('heading', { name: 'Posts', level: 1 })).toBeVisible();
-  await expectFirstCardOnFirstScreen(page, phone(page) ? 'ul.md\\:hidden > li[data-library-id]' : 'tr[data-library-id]');
+  await expectFirstCardOnFirstScreen(page, phone(page) ? 'li[data-post-id]' : 'tr[data-post-id]');
   await expectNoSidewaysScroll(page);
 });
 
-test('UX-LIST-2: Backlog shows a full post card on the first screen, hook columns off by default', async ({ page }) => {
-  await page.goto('/backlog');
-  await expect(page.getByRole('heading', { name: 'Backlog', level: 1 })).toBeVisible();
-  await expectFirstCardOnFirstScreen(page, phone(page) ? 'ul.md\\:hidden > li[data-backlog-id]' : 'tr[data-backlog-id]');
+test('UX-LIST-2: hook columns are off by default and come back through More (the old Backlog column control)', async ({ page }) => {
+  test.skip(phone(page), 'column control is a desktop table feature');
+  await page.goto('/review');
+  await expect(page.getByRole('columnheader', { name: 'Hook alternatives' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByLabel('Show hook columns')).not.toBeChecked();
-  await expect(page.getByRole('columnheader', { name: 'Hook Alternatives' })).toHaveCount(0);
   await page.getByLabel('Show hook columns').check();
-  if (!phone(page)) await expect(page.getByRole('columnheader', { name: 'Hook Alternatives' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Hook alternatives' })).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
 
-test('UX-LIST-1: Posts lanes scroll in one row and the Filters button keeps URL filters applied', async ({ page }) => {
-  await page.goto('/review?target=LinkedIn&review=Pending');
-  const tabs = page.getByRole('navigation', { name: 'Post tabs' }).getByRole('list');
+test('UX-LIST-1: lanes scroll in one row and URL filters stay applied in the filter row', async ({ page }) => {
+  await page.goto('/review?platform=LinkedIn&q=hook');
+  const tabs = lanes(page).getByRole('list');
   await expect(tabs.getByRole('link').first()).toBeVisible();
   const tops = await tabs.getByRole('link').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
   expect(tops, 'all lanes on one row').toBe(1);
-  const filters = page.locator('summary', { hasText: 'Filters' });
-  await expect(filters).toContainText('(2 on)');
-  await filters.click();
-  await expect(page.getByRole('group', { name: 'Target platform' }).getByRole('button', { name: 'LinkedIn' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('group', { name: 'Review status' }).getByRole('button', { name: 'Not reviewed' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page).not.toHaveURL(/target=|review=/);
-  await expect(filters).not.toContainText('on)');
+  await expect(page.getByLabel('Platform', { exact: true })).toHaveValue('LinkedIn');
+  await expect(page.locator('#posts-search')).toHaveValue('hook');
+  await page.locator('#posts-search').waitFor();
+  const filtersButton = page.getByRole('button', { name: /^Filters/ });
+  if (await filtersButton.isVisible()) await filtersButton.click();
+  await page.getByRole('button', { name: /^Clear filters/ }).click();
+  await expect(page).not.toHaveURL(/platform=|q=/);
+  await expect(page.getByLabel('Platform', { exact: true })).toHaveValue('');
 });
 
-test('UX-LIST-1: Backlog URL filters stay applied behind the Filters button', async ({ page }) => {
+test('UX-LIST-1: old Backlog filters land applied on Posts', async ({ page }) => {
   await page.goto('/backlog?platform=LinkedIn');
-  const filters = page.locator('summary', { hasText: 'Filters' });
-  await expect(filters).toContainText('(1 on)');
-  await filters.click();
-  await expect(page.getByRole('group', { name: 'Platform', exact: true }).getByRole('button', { name: 'LinkedIn', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/\/review\?platform=LinkedIn/);
+  await expect(page.getByLabel('Platform', { exact: true })).toHaveValue('LinkedIn');
 });
 
-test('UX-LIST-2: a phone card lists only what is still to do and the next step', async ({ page }) => {
-  test.skip(!phone(page), 'phone cards only');
+test('UX-LIST-2: a phone row shows the hook, the platforms, the image state and one status', async ({ page }) => {
+  test.skip(!phone(page), 'phone rows only');
   await page.goto('/review');
-  const cards = page.locator('ul.md\\:hidden > li[data-library-id]');
-  await expect(cards.first()).toBeVisible();
-  // The first synthetic post still has work to do, so it must list it (the test cannot pass on an absent list).
-  await expect(cards.first().getByRole('list', { name: 'Still to do' }).getByRole('listitem').first()).toBeVisible();
-  // Every list that is shown carries no finished step.
-  for (const list of await page.getByRole('list', { name: 'Still to do' }).all()) {
-    await expect(list).not.toContainText(/Done|Cleared|✓/);
-  }
-  const card = cards.first();
-  await expect(card.getByRole('list', { name: 'Still to do' })).not.toContainText('Done');
-  await expect(card.getByRole('list', { name: 'Still to do' })).not.toContainText('Cleared');
-  expect(await card.getByText('Approved').count()).toBeLessThanOrEqual(1);
+  const first = page.locator('li[data-post-id]').first();
+  await expect(first).toBeVisible();
+  await expect(first.getByTestId('platform-chip').first()).toBeVisible();
+  await expect(first.getByText('To review', { exact: true })).toHaveCount(1);
 });
 
-test('UX-LIST-7: Posts and Backlog use the same words for review states', async ({ page }) => {
+test('UX-LIST-7: Posts uses one status vocabulary, with no old Backlog or review words', async ({ page }) => {
   await page.goto('/review');
-  await page.locator('summary', { hasText: 'Filters' }).click();
-  const review = page.getByRole('group', { name: 'Review status' });
-  for (const word of ['Not reviewed', 'Approved', 'Changes requested', 'Skipped']) await expect(review.getByRole('button', { name: word, exact: true })).toBeVisible();
-  await page.goto('/backlog');
-  await page.locator('summary', { hasText: 'Filters' }).click();
-  const options = await page.getByLabel('Status', { exact: true }).locator('option').allTextContents();
-  for (const old of ['Rejected', 'Needs changes', 'Needs review']) expect(options).not.toContain(old);
+  for (const word of ['To review', 'Approved', 'Scheduled', 'Published', 'Archived']) await expect(lanes(page).getByRole('link', { name: new RegExp(`^${word}`) })).toBeVisible();
+  for (const old of ['Not reviewed', 'Rejected', 'Needs changes', 'Needs review', 'Blocked', 'Needs image']) await expect(lanes(page).getByText(old)).toHaveCount(0);
 });
 
 test('UX-LIST-3: no disabled placeholder control in the top bar on any page', async ({ page }) => {
-  for (const path of ['/', '/review', '/backlog', '/schedule', '/published', '/reconcile', '/replies', '/ai-usage']) {
+  for (const path of ['/', '/review', '/schedule', '/published', '/reconcile', '/replies', '/ai-usage']) {
     await page.goto(path);
     const header = page.getByRole('banner');
     await expect(header).toBeVisible();
@@ -108,7 +93,7 @@ test('UX-LIST-3: no disabled placeholder control in the top bar on any page', as
   }
 });
 
-test('UX-LIST-4: phone bar shows Replies, Backlog is under More, active states are right', async ({ page }) => {
+test('UX-LIST-4: phone bar shows Replies, Backlog is gone, More holds the rest, active states are right', async ({ page }) => {
   test.skip(!phone(page), 'phone bar only');
   const nav = page.getByRole('navigation', { name: 'Primary' });
   await page.goto('/replies');
@@ -116,10 +101,9 @@ test('UX-LIST-4: phone bar shows Replies, Backlog is under More, active states a
   await expect(nav.getByRole('link', { name: 'Replies' })).toHaveAttribute('aria-current', 'page');
   await expect(nav.locator('summary')).toHaveAttribute('data-active', 'false');
   await nav.getByText('More', { exact: true }).click();
-  await expect(nav.getByRole('link', { name: 'Backlog' })).toBeVisible();
-  await nav.getByRole('link', { name: 'Backlog' }).click();
-  await expect(page).toHaveURL(/\/backlog$/);
-  await expect(page.getByRole('heading', { name: 'Backlog', level: 1 })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Backlog' })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Published' }).click();
+  await expect(page).toHaveURL(/\/published/);
   await expect(nav.locator('summary')).toHaveAttribute('data-active', 'true');
   await expect(nav.getByRole('link', { name: 'Replies' })).not.toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Posts' })).not.toHaveAttribute('aria-current', 'page');
@@ -152,7 +136,7 @@ test('CS-097 item 6: reply ideas are scrolled into view, focused, and the source
 });
 
 test('UX-LIST-5: axe is clean on the changed list pages', async ({ page }) => {
-  for (const path of ['/review', '/backlog', '/backlog?view=ideas', '/reconcile']) {
+  for (const path of ['/review', '/review?view=ideas', '/reconcile']) {
     await page.goto(path);
     const violations = (await scanAxe(page)).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(violations.map((v) => v.id), path).toEqual([]);

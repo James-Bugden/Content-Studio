@@ -2,7 +2,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import Home from '@/app/(studio)/loading';
-import Backlog from '@/app/(studio)/backlog/loading';
 import Posts from '@/app/(studio)/review/loading';
 import Ready from '@/app/(studio)/ready/loading';
 import Calendar from '@/app/(studio)/schedule/loading';
@@ -14,7 +13,7 @@ import Visuals from '@/app/(studio)/visuals/loading';
 afterEach(cleanup);
 
 it.each([
-  ['Next up', Home], ['Backlog', Backlog], ['Posts', Posts], ['Ready queue', Ready],
+  ['Next up', Home], ['Posts', Posts], ['Ready queue', Ready],
   ['Calendar', Calendar], ['Published', Published], ['Fix issues', Reconcile], ['Replies', Replies], ['Visual studio', Visuals],
 ] as const)('%s fallback announces loading once and hides the decorative skeletons', (title, Loading) => {
   const { container } = render(<Loading />);

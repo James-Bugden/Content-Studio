@@ -1,236 +1,175 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { AddedNotice } from '@/components/add-posts/added-notice';
 import { StatusBanner } from '@/components/shell-status';
-import type { Metadata } from 'next';
-import type { FilterDef } from '@/components/filter-bar';
 import { getServices } from '@/application/container';
 import { capabilities } from '@/application/capabilities';
-import { LEGACY_LANES, loadReviewQueue, parseReviewFilters, type ReviewQueue } from '@/application/review';
-import { CapabilityBanner, ErrorState, FilterBar, GuardedLink, PageHeader, StateView } from '@/components';
-import { BacklogTable } from '@/components/review/backlog-table';
-import { ReviewCard } from '@/components/review/review-card';
-import { BACKLOG_TABS, TAB_LABEL } from '@/domain/backlog';
-import { DUPLICATE_QA, PLATFORMS, REVIEW_STATUSES } from '@/domain/enums';
-import { REVIEW_STATUS_LABEL } from '@/domain/display';
+import { loadPostsLibrary } from '@/application/posts-library';
+import { CapabilityBanner, ErrorState, GuardedLink, PageHeader, StateView } from '@/components';
+import { IdeasView } from '@/components/posts/ideas-view';
+import { PostsNavigation } from '@/components/posts/posts-navigation';
+import { PostsTable } from '@/components/posts/posts-table';
+import { PostsToolbar } from '@/components/posts/posts-toolbar';
+import { SourcePicker } from '@/components/posts/source-picker';
+import { SourcesColumn, sourceOptions } from '@/components/posts/sources-column';
+import { buttonClass } from '@/components/button-styles';
 import { isAppError } from '@/domain/errors';
-import type { QueueSummaryRow } from '@/domain/records';
+import {
+  NONE_VALUE, POSTS_LANES, POSTS_LANE_LABEL, POSTS_PAGE_SIZE, legacyToPostsUrl, parsePostsUrl, postsHref, serializePostsUrl, sourceLabel, type PostsLane,
+} from '@/domain/posts-library';
 import { requireActor } from '@/lib/auth';
 import { serverEnv } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'Posts | Content Studio' };
 export const dynamic = 'force-dynamic';
 
-const LEGACY_LABEL: Record<(typeof LEGACY_LANES)[number], string> = {
-  clean: 'Ready to review',
-  duplicate: 'Duplicate check',
-  approved: 'Approved',
-};
+type Params = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+/** Keys from the old Posts and Backlog pages. Their presence means the link needs translating. */
+const LEGACY_KEYS = ['src', 'target', 'from', 'review', 'duplicate', 'layout', 'status', 'pesto'];
 
-const QA_LABEL: Record<string, string> = { Unchecked: 'Not checked', PASS: 'Cleared / no flag' };
+function isLegacy(params: Params): boolean {
+  if (LEGACY_KEYS.some((k) => first(params[k]) !== undefined)) return true;
+  const lane = first(params.lane);
+  return lane !== undefined && !(POSTS_LANES as readonly string[]).includes(lane);
+}
 
 /**
- * Posts (CS-007, UX redesign; nav label "Posts"). A Sheet-like backlog: tabs
- * with counts, one row per post with a pill per step, and the review cards (with
- * their per-item actions) one toggle away (`?layout=cards`). A fresh, bounded
- * read of Content Library on every request. Empty queue, no filter match and provider failure are three different
- * screens (REV-05): a failed read never renders as an empty list.
+ * Posts (CS-099): the whole library on one page, organised by source. The
+ * Sources column shows progress per source; the selected source gets a header
+ * with "Start reviewing", lane tabs with counts, one filter row and a table
+ * grouped by theme. Everything is computed on the server in one pass over one
+ * library read (see application/posts-library.ts for the request budget) and
+ * only the 50 rows on the page reach the browser.
  */
-export default async function ReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PostsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const actor = await requireActor('viewer');
   const params = await searchParams;
-  const filters = parseReviewFilters(params);
   const { repo } = getServices();
+  const state = parsePostsUrl(params);
 
-  let queue: ReviewQueue;
-  let summary: QueueSummaryRow[] | null;
+  if (state.view === 'ideas' && !isLegacy(params)) {
+    return (
+      <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:gap-8">
+        <SourcesColumn state={state} sources={null} all={null} ideas={null} archived={null} />
+        <div className="min-w-0"><IdeasView params={params} /></div>
+      </div>
+    );
+  }
+
+  let page: Awaited<ReturnType<typeof loadPostsLibrary>>;
   try {
-    [queue, summary] = await Promise.all([loadReviewQueue(repo, filters), repo.queueSummary().catch(() => null)]);
+    page = await loadPostsLibrary(repo, state);
   } catch (error) {
     return (
       <>
         <PageHeader title="Posts" description="Check each post, then approve it or ask for changes." />
-        <ErrorState code={isAppError(error) ? error.code : 'UNKNOWN'} />
+        <div className="md:grid md:grid-cols-[300px_minmax(0,1fr)] md:gap-8">
+          <SourcesColumn state={state} sources={null} all={null} ideas={null} archived={null} />
+          <ErrorState code={isAppError(error) ? error.code : 'UNKNOWN'} action={<GuardedLink href={postsHref(state)} className="inline-flex min-h-11 items-center font-semibold underline">Try again</GuardedLink>} />
+        </div>
       </>
     );
   }
 
-  const lane = filters.lane ?? 'all';
-  const legacy = (LEGACY_LANES as readonly string[]).includes(lane) ? (lane as (typeof LEGACY_LANES)[number]) : null;
-  const addedParam = typeof params.added === 'string' && /^\d{1,2}$/.test(params.added) ? Number(params.added) : 0;
-  const added = addedParam >= 1 && addedParam <= 40 ? addedParam : 0;
-  const heldParam = typeof params.held === 'string' && /^\d{1,2}$/.test(params.held) ? Number(params.held) : 0;
-  const held = heldParam < added ? heldParam : 0;
-  const layout = params.layout === 'cards' ? 'cards' : 'table';
-  const hrefWith = (change: Record<string, string | null>) => {
-    const next = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (typeof v === 'string' && !(k in change) && k !== 'added' && k !== 'held' && k !== 'post' && k !== 'slot' && !(k === 'layout' && v !== 'cards')) next.set(k, v);
-    for (const [k, v] of Object.entries(change)) if (v) next.set(k, v);
-    const q = next.toString();
-    return q ? `/review?${q}` : '/review';
-  };
+  // Old Backlog and Posts links: translate once, then the address is the canonical one.
+  if (isLegacy(params)) {
+    const { state: next, extra } = legacyToPostsUrl(params, page.sourceByKey);
+    const q = serializePostsUrl(next);
+    for (const [k, v] of Object.entries(extra)) q.set(k, v);
+    for (const k of ['added', 'held']) { const v = first(params[k]); if (v) q.set(k, v); }
+    redirect(q.size ? `/review?${q}` : '/review');
+  }
 
-  const filterDefs: FilterDef[] = [
-    { key: 'target', label: 'Target platform', control: 'chips', options: PLATFORMS.map((p) => ({ value: p, label: p })) },
-    { key: 'review', label: 'Review status', control: 'chips', options: REVIEW_STATUSES.map((s) => ({ value: s, label: REVIEW_STATUS_LABEL[s] })) },
-    { key: 'src', label: 'Source', options: queue.sources.map((s) => ({ value: s.key, label: s.label })) },
-    { key: 'from', label: 'Source platform', options: PLATFORMS.map((p) => ({ value: p, label: p })) },
-    { key: 'duplicate', label: 'Duplicate QA', options: DUPLICATE_QA.map((s) => ({ value: s, label: QA_LABEL[s] ?? s })) },
-    {
-      key: 'queue',
-      label: 'Queue',
-      options: [
-        { value: 'queued', label: 'Queued' },
-        { value: 'not_queued', label: 'Not queued' },
-      ],
-    },
-  ];
-  const clearHref = hrefWith(Object.fromEntries(['lane', 'page', ...filterDefs.map(f => f.key)].map(key => [key, null])));
-  const resultCount = queue.totalUnfiltered === 0
-    ? 'There are no posts yet'
-    : queue.total === 0
-    ? `None of the ${queue.totalUnfiltered} posts match these filters.`
-    : `Showing ${(queue.page - 1) * 25 + 1} to ${Math.min(queue.page * 25, queue.total)} of ${queue.total}${queue.total !== queue.totalUnfiltered ? ` (filtered from ${queue.totalUnfiltered})` : ''}`;
+  const { view, rows } = page;
+  const sourceName = state.source === undefined ? null : state.source === NONE_VALUE ? '' : state.source;
+  const selected = sourceName === null ? null : view.sources.find((s) => s.key === (state.source)) ?? null;
+  const headerTotals = sourceName === null ? { total: view.all.total, published: view.all.published, toReview: view.all.toReview } : selected ?? { total: 0, published: 0, toReview: 0 };
+  const title = sourceName === null ? 'All posts' : sourceLabel(sourceName);
+  const addedParam = first(params.added);
+  const added = addedParam && /^\d{1,2}$/.test(addedParam) ? Math.min(Number(addedParam), 40) : 0;
+  const heldParam = first(params.held);
+  const held = heldParam && /^\d{1,2}$/.test(heldParam) && Number(heldParam) < added ? Number(heldParam) : 0;
+  const filtersActive = Boolean(state.platform || state.theme || state.q.trim());
+  const laneHref = (lane: PostsLane) => postsHref({ ...state, lane, page: 1 }, new URLSearchParams());
+  const pageHref = (n: number) => postsHref({ ...state, page: n }, new URLSearchParams());
+  const startHref = view.startId ? postsHref({ source: state.source, lane: 'review' }, new URLSearchParams({ post: view.startId })) : null;
+  const nextLane = POSTS_LANES.find((l) => l !== state.lane && view.laneCounts[l] > 0);
+  const navQuery = serializePostsUrl(state).toString();
+  const rangeStart = (view.page - 1) * POSTS_PAGE_SIZE;
 
   return (
     <>
-      <PageHeader
-        title="Posts"
-        description={<span className="max-md:hidden">Every post and where it is. Open a post to do its next step; nothing is approved in bulk.</span>}
-        actions={
-          <nav aria-label="Layout" className="inline-flex rounded-md border border-line bg-card p-0.5">
-            {(['table', 'cards'] as const).map((l) => (
-              <GuardedLink
-                key={l}
-                href={hrefWith({ layout: l === 'table' ? null : l, page: null })}
-                aria-current={l === layout ? 'page' : undefined}
-                className={`inline-flex min-h-11 items-center rounded px-3 text-sm ${l === layout ? 'bg-primary-soft font-semibold text-primary' : 'text-ink-soft hover:text-ink'}`}
-              >
-                {l === 'table' ? 'Table' : 'Cards'}
-              </GuardedLink>
-            ))}
-          </nav>
-        }
-      />
-      <div className="mt-4 flex flex-col gap-4">
-        {added > 0 ? <AddedNotice count={added} held={held} /> : null}
-        <StatusBanner kind="capability"><CapabilityBanner capabilities={capabilities()} /></StatusBanner>
+      <PageHeader title="Posts" description={<span className="max-md:hidden">Every post, organised by source. Open one to edit it, approve it and slot it.</span>} />
+      {added > 0 ? <div className="mb-4"><AddedNotice count={added} held={held} /></div> : null}
+      <StatusBanner kind="capability"><CapabilityBanner capabilities={capabilities()} /></StatusBanner>
+      <div className="mt-4 md:grid md:grid-cols-[300px_minmax(0,1fr)] md:gap-8">
+        <SourcePicker options={sourceOptions(view.sources)} />
+        <SourcesColumn state={state} sources={view.sources} all={view.all} ideas={page.ideas} archived={view.archived} />
+        <div className="mt-4 flex min-w-0 flex-col gap-4 md:mt-0">
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold md:text-xl">{state.lane === 'archived' && sourceName === null ? 'Archive' : title}</h2>
+              <p className="text-sm text-ink-soft" data-testid="source-summary">
+                {headerTotals.total} {headerTotals.total === 1 ? 'post' : 'posts'} · {headerTotals.published} published · {headerTotals.toReview} still to review
+              </p>
+            </div>
+            {startHref && view.startCount > 0 ? <GuardedLink href={startHref} className={buttonClass('primary')}>Start reviewing ({view.startCount})</GuardedLink> : null}
+          </header>
 
-        <nav aria-label="Post tabs">
-          <ul className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-line pb-2">
-            {BACKLOG_TABS.map((l) => (
-              <li key={l} className="shrink-0">
-                <GuardedLink
-                  href={hrefWith({ lane: l === 'all' ? null : l, page: null })}
-                  aria-current={l === lane ? 'page' : undefined}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm ${
-                    l === lane ? 'bg-primary-soft font-semibold text-primary underline decoration-2 underline-offset-4' : 'text-ink-soft hover:bg-card hover:text-ink'
-                  }`}
-                >
-                  {TAB_LABEL[l]}
-                  <span className="min-w-6 rounded-full border border-line bg-card px-1.5 text-center text-xs tabular-nums">{queue.laneCounts[l]}</span>
-                </GuardedLink>
-              </li>
-            ))}
-          </ul>
-          {legacy ? (
-            <p className="mt-2 text-sm text-ink-soft">
-              Showing the {LEGACY_LABEL[legacy].toLowerCase()} list ({queue.laneCounts[legacy]}).{' '}
-              <GuardedLink href={hrefWith({ lane: null, page: null })} className="underline">
-                Show all posts
-              </GuardedLink>
-            </p>
+          {page.scheduleUnavailable ? (
+            <StateView kind="provider_error" title="Content Schedule could not be read" detail="Scheduled and Published counts may be missing until it can be read." nextStep="Reload in a moment." />
           ) : null}
-        </nav>
 
-        <FilterBar announcement={resultCount} clearKeys={['lane']} hideClear={queue.total === 0 && queue.totalUnfiltered > 0} variant="toolbar" collapseAll pinnedKeys={['src']} filters={filterDefs} />
-
-        {queue.scheduleUnavailable ? (
-          <StateView
-            kind="provider_error"
-            title="Content Schedule could not be read"
-            detail="Screenshot reuse cannot be confirmed, so screenshot items stay blocked until it can."
-            nextStep="Reload in a moment."
-          />
-        ) : null}
-
-        {queue.totalUnfiltered === 0 ? (
-          <StateView announce={false} kind="empty" title="There are no posts yet" detail="There is nothing to review. New drafts appear here after they are added to Content Studio." nextStep={null} />
-        ) : queue.total === 0 ? (
-          <StateView
-            kind="no_match"
-            announce={false}
-            detail={resultCount}
-            action={<GuardedLink href={clearHref} className="underline">Clear all filters</GuardedLink>}
-          />
-        ) : (
-          <>
-            <p className="text-sm text-ink-soft">
-              {resultCount}
-            </p>
-            {layout === 'cards' ? (
-              <ol className="flex flex-col gap-4">
-                {queue.cards.map((card) => (
-                  <li key={`${card.libraryId}-${card.revision}`}>
-                    <ReviewCard initial={card} canEdit={actor.role === 'owner'} />
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <BacklogTable cards={queue.cards} />
-            )}
-            {queue.pages > 1 ? (
-              <nav aria-label="Pages" className="flex items-center justify-between gap-2 text-sm">
-                {queue.page > 1 ? (
-                  <GuardedLink href={hrefWith({ page: String(queue.page - 1) })} className="underline">
-                    Previous page
+          <nav aria-label="Post lanes">
+            <ul className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-line pb-2">
+              {POSTS_LANES.map((l) => (
+                <li key={l} className="shrink-0">
+                  <GuardedLink href={laneHref(l)} aria-current={l === state.lane ? 'page' : undefined}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm ${l === state.lane ? 'bg-primary-soft font-semibold text-primary underline decoration-2 underline-offset-4' : 'text-ink-soft hover:bg-card hover:text-ink'}`}>
+                    {POSTS_LANE_LABEL[l]}
+                    <span className="min-w-6 rounded-full border border-line bg-card px-1.5 text-center text-xs tabular-nums" data-testid={`lane-count-${l}`}>{view.laneCounts[l]}</span>
                   </GuardedLink>
-                ) : (
-                  <span />
-                )}
-                <span>
-                  Page {queue.page} of {queue.pages}
-                </span>
-                {queue.page < queue.pages ? (
-                  <GuardedLink href={hrefWith({ page: String(queue.page + 1) })} className="underline">
-                    Next page
-                  </GuardedLink>
-                ) : (
-                  <span />
-                )}
-              </nav>
-            ) : null}
-          </>
-        )}
-        {summary && summary.length > 0 ? (
-          <details className="group rounded-lg border border-line bg-card px-4">
-            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-1 py-2 text-sm marker:hidden [&::-webkit-details-marker]:hidden">
-              <span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">
-                ▸
-              </span>
-              <span className="font-semibold">Sources</span>
-              <span className="text-ink-soft">
-                ({summary.length} {summary.length === 1 ? 'source' : 'sources'})
-              </span>
-            </summary>
-            <ul className="grid gap-2 pb-3 sm:grid-cols-2">
-              {summary.map((s) => (
-                <li key={s.source} className="min-w-0 text-sm">
-                  <span className="font-medium">{s.source}</span>
-                  <span className="text-ink-soft">
-                    {' '}
-                    {Object.entries(s.counts)
-                      .map(([k, v]) => `${k} ${v === null ? 'n/a' : v}`)
-                      .join(' · ')}
-                  </span>
                 </li>
               ))}
             </ul>
-          </details>
-        ) : null}
-        {actor.role === 'owner' && serverEnv().CS_CONTENT_STORE === 'db' ? (
-          <p className="text-sm">
-            <GuardedLink href="/reconcile#markdown-import" className="underline">Import posts from a Markdown master</GuardedLink>
+          </nav>
+
+          <PostsToolbar themes={view.themes} hasThemeNone={view.hasNoTheme} />
+
+          <p className="text-sm text-ink-soft" aria-live="polite" data-testid="result-count">
+            {view.total === 0 ? 'No posts here.' : `Showing ${rangeStart + 1} to ${Math.min(rangeStart + POSTS_PAGE_SIZE, view.total)} of ${view.total} in ${POSTS_LANE_LABEL[state.lane]}`}
           </p>
-        ) : null}
+
+          {view.all.total === 0 ? (
+            <StateView announce={false} kind="empty" title="There are no posts yet" detail="Add posts from notes or a chapter and they appear here." nextStep={null} />
+          ) : view.total === 0 ? (
+            <StateView announce={false} kind={filtersActive ? 'no_match' : 'empty'}
+              title={filtersActive ? 'No posts match these filters' : `Nothing ${POSTS_LANE_LABEL[state.lane].toLowerCase()} in ${sourceName === null ? 'the library' : title}`}
+              detail={filtersActive ? undefined : nextLane ? `There are ${view.laneCounts[nextLane]} in ${POSTS_LANE_LABEL[nextLane]}.` : undefined}
+              nextStep={null}
+              action={filtersActive
+                ? <GuardedLink href={postsHref({ ...state, platform: undefined, theme: undefined, q: '', page: 1 }, new URLSearchParams())} className="inline-flex min-h-11 items-center font-semibold underline">Clear filters</GuardedLink>
+                : nextLane ? <GuardedLink href={laneHref(nextLane)} className="inline-flex min-h-11 items-center font-semibold underline">Show {POSTS_LANE_LABEL[nextLane]}</GuardedLink> : undefined} />
+          ) : (
+            <>
+              <PostsTable rows={rows} lane={state.lane} grouped={state.group !== 'none'} groupTotals={view.groupTotals} canEdit={actor.role === 'owner'} pageOffset={rangeStart} />
+              <PostsNavigation ids={rows.map((r) => r.openId)} page={view.page} totalPages={view.totalPages} total={view.total} query={navQuery} />
+              {view.totalPages > 1 ? (
+                <nav aria-label="Pages" className="flex items-center justify-between gap-2 text-sm">
+                  {view.page > 1 ? <GuardedLink href={pageHref(view.page - 1)} className="inline-flex min-h-11 items-center underline">Previous page</GuardedLink> : <span />}
+                  <span>Page {view.page} of {view.totalPages}</span>
+                  {view.page < view.totalPages ? <GuardedLink href={pageHref(view.page + 1)} className="inline-flex min-h-11 items-center underline">Next page</GuardedLink> : <span />}
+                </nav>
+              ) : null}
+            </>
+          )}
+          {actor.role === 'owner' && serverEnv().CS_CONTENT_STORE === 'db' ? (
+            <p className="text-sm">
+              <GuardedLink href="/reconcile#markdown-import" className="underline">Import posts from a Markdown master</GuardedLink>
+            </p>
+          ) : null}
+        </div>
       </div>
     </>
   );

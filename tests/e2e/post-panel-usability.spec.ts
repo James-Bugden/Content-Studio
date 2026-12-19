@@ -132,6 +132,8 @@ test('UX-PANEL-4: shortcuts work straight after Save and straight after Approve'
   await expect(page).not.toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   const second = new URL(page.url()).searchParams.get('post')!;
   // The next post starts with the cursor in its copy (#258 item 1), so go back with Alt+Up, which works while typing.
+  // On the Posts library the address changes before the panel has re-mounted, so wait for the cursor to land first.
+  await expect(dialog(page).getByLabel(/Post copy/)).toBeFocused();
   await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   // Approve with the shortcut from inside the text, then keep going with the keyboard.

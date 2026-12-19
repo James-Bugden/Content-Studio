@@ -46,7 +46,7 @@ export function OpenPanelLink({
         e.preventDefault();
         // Backlog posts already load through the editor API. A client-side URL
         // update avoids an unrelated server route refresh racing private search.
-        if (pathname === '/backlog' && 'post' in target) window.history.replaceState(null, '', href);
+        if ((pathname === '/backlog' || pathname === '/review') && 'post' in target) window.history.replaceState(null, '', href);
         else router.replace(href, { scroll: false });
       }}
     >

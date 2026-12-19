@@ -20,6 +20,8 @@ export type BacklogNavigation = {
   totalPages: number;
   /** Whole-result count, for the "n of total" position in the panel (CS-047). */
   total: number;
+  /** Rows per page, for the "n of total" position. Defaults to the Backlog's page size. */
+  pageSize?: number;
   privateSearch: boolean;
   adjacent: (id: string, direction: -1 | 1) => Promise<{ id: string; page: number }>;
 };

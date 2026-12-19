@@ -7,7 +7,7 @@ import type { ContentPostRow } from '@/application/content-db';
 import { ERROR_CODES } from '@/domain/errors';
 import { testAuthEnabled } from '@/lib/auth/policy';
 import { json } from '@/lib/http';
-import { largeLibraryRows, SYNTH_MASTER_FILE_ID } from '@/fixtures/synthetic';
+import { largeLibraryRows, scaleLibraryRows, SYNTH_MASTER_FILE_ID } from '@/fixtures/synthetic';
 import { contentPatch } from '@/integrations/supabase/content-repository';
 import { isAppError } from '@/domain/errors';
 
@@ -46,6 +46,8 @@ const bodySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('db_external_edit'), collection: z.enum(['library', 'queue', 'schedule']), id: z.string().max(64), patch: z.record(z.string(), z.string().max(50_000)) }),
   z.object({ kind: z.literal('reset') }),
   z.object({ kind: z.literal('seed_library_pages'), total: z.number().int().min(100).max(2000).optional() }),
+  /** CS-099: a library at the owner's size (16 sources, themes, LinkedIn/X pairs, mixed states) on top of the normal fixtures. */
+  z.object({ kind: z.literal('seed_scale_library'), total: z.number().int().min(100).max(2000).optional() }),
   z.object({
     kind: z.literal('fail'),
     provider: z.enum(['sheet', 'drive']),
@@ -97,14 +99,16 @@ export async function POST(request: Request) {
     catch (error) { return json({ ok: false }, { status: isAppError(error) && error.code === 'NOT_FOUND' ? 404 : 400 }); }
     return json({ ok: true });
   }
-  if (body.kind === 'seed_library_pages') {
+  if (body.kind === 'seed_library_pages' || body.kind === 'seed_scale_library') {
+    const scale = body.kind === 'seed_scale_library';
+    const generate = scale ? scaleLibraryRows : largeLibraryRows;
     const grid = fakes.sheet.rawTab(SHEET_TABS.library.name);
-    const rows = largeLibraryRows(body.total === undefined ? 45 : Math.max(0, body.total - (grid.length - 1))).slice(1);
+    const rows = generate(body.total === undefined ? (scale ? 600 : 45) : Math.max(0, body.total - (grid.length - 1))).slice(1);
     // Exercise the database authority with the same large inventory as legacy
     // journeys. Never seed a different number of rows while labelling it DB QA.
     if (process.env.CS_CONTENT_STORE === 'db') {
       const snapshot = fakes.db.snapshot();
-      const header = largeLibraryRows(0)[0]!;
+      const header = generate(0)[0]!;
       const found = discoverHeaders(LIBRARY_HEADERS, header.values);
       if (!found.ok) throw new Error('Invalid synthetic headers');
       const firstRow = snapshot.posts.filter(p => p.collection === 'library').length + 2;
@@ -113,7 +117,7 @@ export async function POST(request: Request) {
         snapshot.posts.push({ ...contentPatch(record.cells), collection: 'library', row_version: 1,
           source_sheet_row: record.row, sheet_revision: record.revision, passthrough: {},
           source_markdown_url: record.links.sourceMarkdown ?? '', source_master_file_url: record.links.sourceMasterFile ?? '',
-          image_file_url: record.links.imageFile ?? '', library_id: `SYN-B${String(i + 1).padStart(4, '0')}` } as ContentPostRow);
+          image_file_url: record.links.imageFile ?? '', library_id: scale ? String(record.cells.libraryId) : `SYN-B${String(i + 1).padStart(4, '0')}` } as ContentPostRow);
       });
       fakes.db.replaceSnapshot(snapshot);
     }
@@ -121,7 +125,8 @@ export async function POST(request: Request) {
       const formula = row.formulas?.[index];
       return { value: String(value ?? ''), ...(typeof formula === 'string' && formula.startsWith('=') ? { formula } : {}) };
     }));
-    const sections = rows.map((row, index) => `\n## SYN-B${String(index + 1).padStart(4, '0')} · bulk-${index + 1}\n\nSynthetic hook ${index + 1}\n\nSynthetic body ${index + 1}.\n`).join('');
+    // Scale posts have no Markdown master: the list never reads it, and the panel shows its normal unavailable state.
+    const sections = scale ? '' : rows.map((row, index) => `\n## SYN-B${String(index + 1).padStart(4, '0')} · bulk-${index + 1}\n\nSynthetic hook ${index + 1}\n\nSynthetic body ${index + 1}.\n`).join('');
     fakes.drive.externalEdit(SYNTH_MASTER_FILE_ID, fakes.drive.textOf(SYNTH_MASTER_FILE_ID) + sections);
     return json({ ok: true });
   }

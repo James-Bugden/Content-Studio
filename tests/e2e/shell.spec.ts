@@ -48,7 +48,7 @@ test('skip link is the first Tab stop and moves focus to main', async ({ page })
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('main');
 });
 
-const NAV_LABELS = ['Next up', 'Posts', 'Calendar', 'Backlog', 'Published', 'Fix issues', 'Replies'];
+const NAV_LABELS = ['Next up', 'Posts', 'Calendar', 'Published', 'Fix issues', 'Replies'];
 const PHONE_BAR = ['Next up', 'Posts', 'Calendar', 'Replies'];
 
 test('landmarks and primary navigation are labelled and keyboard reachable', async ({ page }) => {
@@ -63,10 +63,10 @@ test('landmarks and primary navigation are labelled and keyboard reachable', asy
   const phone = (page.viewportSize()?.width ?? 1280) <= 800;
   if (phone) {
     // CS-046: the tab bar shows four destinations; the rest sit behind More, never off-screen.
-    // CS-097: Replies takes Backlog's place in the bar; Backlog moves under More.
+    // CS-097: Replies takes the spare place in the bar; Backlog is gone (CS-099).
     await expect(nav.getByRole('link')).toHaveText(PHONE_BAR);
     await nav.getByText('More', { exact: true }).click();
-    await expect(nav.getByRole('link')).toHaveText([...PHONE_BAR, 'Backlog', 'Published', 'Fix issues']);
+    await expect(nav.getByRole('link')).toHaveText([...PHONE_BAR, 'Published', 'Fix issues']);
     await page.keyboard.press('Escape');
     await expect(nav.getByRole('link')).toHaveText(PHONE_BAR);
   } else {

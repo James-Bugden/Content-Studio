@@ -23,10 +23,10 @@ async function fillStep1(page: Page, notes = NOTES) {
   await page.getByLabel('Source name').fill('Synthetic Notes Book');
   await page.getByLabel('Notes', { exact: true }).fill(notes);
 }
+/** Every post (both platform versions count), not the idea rows the library shows. */
 async function libraryTotal(page: Page) {
-  await page.goto('/review');
-  const text = await page.getByText(/^Showing \d+ to \d+ of \d+/).first().textContent();
-  return Number(/ of (\d+)/.exec(text ?? '')![1]);
+  const body = await (await page.request.get('/api/backlog/totals')).json() as { totals: { total: number } };
+  return body.totals.total;
 }
 
 test('ADD-1 ADD-8: paste, split, untick one, confirm, land on the source with the new posts', async ({ page }, info) => {
@@ -65,11 +65,13 @@ test('ADD-1 ADD-8: paste, split, untick one, confirm, land on the source with th
   await page.getByRole('list', { name: 'Proposed posts' }).getByRole('checkbox').first().uncheck();
   const confirm = page.getByRole('button', { name: 'Add 5 posts to review' });
   await confirm.dblclick();
-  await expect(page).toHaveURL(/\/review\?src=[0-9a-f]{8}&lane=review/);
+  await expect(page).toHaveURL(/\/review\?source=/);
   await expect(page.getByText('5 posts added. They are in the To review lane.')).toBeVisible();
   await expect(page).not.toHaveURL(/added=/);
-  await expect(page.getByRole('navigation', { name: 'Post tabs' }).getByRole('link', { name: /To review/ })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/^Showing 1 to 5 of 5/).first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Post lanes' }).getByRole('link', { name: /^To review/ })).toHaveAttribute('aria-current', 'page');
+  // 5 posts are 3 ideas: the LinkedIn and X versions of one idea are one row, counted once.
+  await expect(page.getByText(/^Showing 1 to 3 of 3/).first()).toBeVisible();
+  await expect(page.locator('[data-post-id]:visible').getByTestId('platform-chip').filter({ visible: true })).toHaveCount(5);
   expect(await noSidewaysScroll(page)).toBe(true);
   await page.screenshot({ path: `test-results/add-posts-landing-${info.project.name}.png`, fullPage: true });
   // The double click created the posts once.
