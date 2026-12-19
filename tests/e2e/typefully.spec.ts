@@ -99,6 +99,7 @@ test('TYPE-02: a timeout after create, then retry, still leaves one draft', asyn
   expect((await detail(page.request, LI2)).row.draftId).toBe('');
   await page.getByRole('button', { name: 'Create a planned draft in Typefully' }).click();
   await expect(page.getByText(/earlier attempt had already created the draft/)).toBeVisible();
+  await expect(page.getByText('Next: schedule it in Typefully.')).toBeVisible();
   const li = await drafts(page.request, 'LinkedIn');
   expect(li).toHaveLength(1);
   expect((await detail(page.request, LI2)).row.draftId).toBe(li[0]!.id);

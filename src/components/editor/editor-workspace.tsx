@@ -202,7 +202,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
               onDecided={(decision, revision) => {
                 editorHandle.current?.setRevision(revision);
                 // The decision clears the visual blocker at once; the server's gates then replace this guess.
-                setModel((m) => ({ ...m, visual: decision, gates: { ...m.gates, blockers: m.gates.blockers.filter((g) => g.code !== 'VISUAL_UNDECIDED') } }));
+                setModel((m) => { const blockers = m.gates.blockers.filter((g) => g.code !== 'VISUAL_UNDECIDED'); return { ...m, visual: decision, gates: { ...m.gates, blockers, status: blockers.length === 0 && m.gates.status === 'blocked' ? 'ready' : m.gates.status } }; });
                 void refreshGates();
                 onChanged?.();
               }}
