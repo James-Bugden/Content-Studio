@@ -4,14 +4,18 @@ import { ToastProvider } from './toaster';
 import { NavigationCountsProvider } from './navigation-counts';
 import { ShellFrame } from './shell-frame';
 
+/**
+ * Desktop rail lists every item in this order. On phones the bottom bar shows
+ * the items with `phone: 'bar'` and the rest sit under "More" (CS-097).
+ */
 export const PRIMARY_NAV = [
-  { href: '/', label: 'Next up' },
-  { href: '/review', label: 'Posts' },
-  { href: '/schedule', label: 'Calendar' },
-  { href: '/backlog', label: 'Backlog' },
-  { href: '/published', label: 'Published' },
-  { href: '/reconcile', label: 'Fix issues' },
-  { href: '/replies', label: 'Replies' },
+  { href: '/', label: 'Next up', phone: 'bar' },
+  { href: '/review', label: 'Posts', phone: 'bar' },
+  { href: '/schedule', label: 'Calendar', phone: 'bar' },
+  { href: '/backlog', label: 'Backlog', phone: 'more' },
+  { href: '/published', label: 'Published', phone: 'more' },
+  { href: '/reconcile', label: 'Fix issues', phone: 'more' },
+  { href: '/replies', label: 'Replies', phone: 'bar' },
 ] as const;
 
 export type AppShellProps = {
@@ -28,10 +32,10 @@ export function AppShell({ children, accountSlot, statusSlot }: AppShellProps) {
       <nav aria-label="Primary" className="studio-nav">
         <NavigationCountsProvider>
           <ul className="studio-nav-list">
-            {PRIMARY_NAV.map((item, i) => <li key={item.href} className={i >= 4 ? 'studio-secondary-nav' : ''}>
+            {PRIMARY_NAV.map((item) => <li key={item.href} className={item.phone === 'more' ? 'studio-secondary-nav' : ''}>
               <NavLink href={item.href}>{item.label}</NavLink>
             </li>)}
-            <li className="studio-more"><NavMore items={PRIMARY_NAV.slice(4)} /></li>
+            <li className="studio-more"><NavMore items={PRIMARY_NAV.filter((item) => item.phone === 'more')} /></li>
           </ul>
         </NavigationCountsProvider>
       </nav>

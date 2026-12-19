@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { openFilters } from './support/filters';
 
 test.beforeEach(async ({ page }) => {
   expect((await page.request.post('/api/test-control', { data: { kind: 'reset' } })).status()).toBe(200);
@@ -72,6 +73,7 @@ test('2,000 posts keep the DOM bounded with global search, filters, sort and edi
   await expect(page.getByLabel('Find a post')).toBeFocused();
 
   await page.getByLabel('Find a post').fill('');
+  await openFilters(page);
   await page.getByRole('group', { name: 'Platform', exact: true }).getByRole('button', { name: 'X', exact: true }).click();
   await page.getByLabel('Sort', { exact: true }).selectOption('');
   await page.getByRole('button', { name: /Switch to descending/ }).click();

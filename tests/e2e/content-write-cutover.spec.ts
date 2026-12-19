@@ -37,7 +37,8 @@ test('DB-only saves and all content pages ignore Sheet edits and outages', async
   await page.reload();
   await expect(page.getByLabel(/Post copy/)).toHaveValue('Synthetic database-only saved copy  ');
   await page.goto('/reconcile');
-  await expect(page.getByText('Store mode: db. Database is the only content store.')).toBeVisible();
+  // CS-097: the "Store mode" line is gone from Fix issues.
+  await expect(page.getByText(/^Store mode:/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Database switch' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Run content import' })).toHaveCount(0);
   await expect(page.locator('[data-reconcile-kind="export_parity"], [data-reconcile-kind="export_mismatch"]')).toHaveCount(0);

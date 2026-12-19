@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Card, Meta, Pill, ReplyText, SectionHeading, StatusLine } from './primitives';
 import { IDEAS } from '@/replies/lib/workspace/copy';
 import { needsEnglishMeaning, type Platform } from '@/replies/lib/contracts/vocabulary';
@@ -83,9 +83,26 @@ export interface IdeasSectionProps {
 export function IdeasSection({ state, platform, resources, renderSources, onUse, onRetry }: IdeasSectionProps) {
   const titleFor = (id: string | null) => resources.find((r) => r.id === id)?.title ?? null;
 
+  // CS-097: when ideas arrive, bring them into view and move focus to their heading so
+  // the result is not left below the fold. Smooth scrolling only without reduced motion.
+  const section = useRef<HTMLElement>(null);
+  const previous = useRef(state.status);
+  useEffect(() => {
+    const arrived = state.status === 'ready' && previous.current !== 'ready';
+    previous.current = state.status;
+    if (!arrived || !section.current) return;
+    // Background results never pull the owner away from where they are typing:
+    // only move when focus is still on the page or in the source form they just submitted.
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest('section[aria-labelledby="source-heading"]')) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.current.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    section.current.querySelector<HTMLElement>('#ideas-heading')?.focus({ preventScroll: true });
+  }, [state.status]);
+
   return (
-    <section aria-labelledby="ideas-heading" className="mb-4">
-      <SectionHeading id="ideas-heading">{IDEAS.heading}</SectionHeading>
+    <section ref={section} aria-labelledby="ideas-heading" className="mb-4 scroll-mt-24">
+      <SectionHeading id="ideas-heading" focusable>{IDEAS.heading}</SectionHeading>
 
       {/* `idle` is a real state and went unrendered, so the section was a bare
           heading until the owner pressed the button. */}
@@ -122,7 +139,7 @@ export function IdeasSection({ state, platform, resources, renderSources, onUse,
                 isSuggested={index === state.suggestedIndex}
                 platform={platform}
                 resourceTitle={titleFor(idea.resource_id)}
-                sources={renderSources?.(idea)}
+                sources={index === state.suggestedIndex ? renderSources?.(idea) : undefined}
                 onUse={onUse}
               />
             ))}

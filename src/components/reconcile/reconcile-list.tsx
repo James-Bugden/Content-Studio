@@ -92,8 +92,9 @@ export function ReconcileList({ items }: { items: ReconcileItemView[] }) {
                     <article aria-labelledby={`rc-${i.id}`} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
                       <div className="min-w-0 flex-[1_1_18rem]">
                         <h3 id={`rc-${i.id}`} className="font-medium">
-                          {i.title}
+                          {plainTitle(i.title).heading}
                         </h3>
+                        {plainTitle(i.title).ref ? <p className="text-xs text-ink-soft">Post {plainTitle(i.title).ref}</p> : null}
                         <p className="text-sm text-ink-soft">{i.facts.join(' ')}</p>
                         {i.operationId ? <details className="text-xs text-ink-soft"><summary className="min-h-11 cursor-pointer py-3">Operation</summary><p className="break-all">{i.operationId}</p></details> : null}
                       </div>
@@ -145,6 +146,14 @@ const KIND_LABEL: Record<string, string> = {
   typefully_sync_conflict: 'Typefully and the Sheet disagree',
   partial_mutation: 'A change only partly saved',
 };
+
+/** CS-097: "SYN-L006: approval is out of date" reads as the sentence, with the ID on its own small line. */
+export function plainTitle(title: string): { heading: string; ref: string | null } {
+  const match = /^([A-Za-z0-9][A-Za-z0-9-]*-[A-Za-z0-9-]*\d[A-Za-z0-9-]*): (.+)$/.exec(title);
+  if (!match) return { heading: title, ref: null };
+  const rest = match[2]!;
+  return { heading: rest.charAt(0).toUpperCase() + rest.slice(1), ref: match[1]! };
+}
 
 function kindLabel(kind: string): string {
   const fallback = kind.replace(/_/g, ' ');

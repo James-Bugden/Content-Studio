@@ -1,4 +1,5 @@
 import { scanAxe } from './support/axe';
+import { openFilters } from './support/filters';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 async function checkAndCapture(page: Page, info: TestInfo, name: string) {
@@ -91,6 +92,7 @@ test('CS-059c: failed automatic preview falls back without moving the tabs', asy
 
 test('CS-059c: Backlog platform is one click and filtered idea groups open automatically', async ({ page }, info) => {
   await page.goto('/backlog');
+  await openFilters(page);
   const platforms = page.getByRole('group', { name: 'Platform', exact: true });
   await platforms.getByRole('button', { name: 'LinkedIn', exact: true }).click();
   await expect(page).toHaveURL(/platform=LinkedIn/);
@@ -105,6 +107,7 @@ test('CS-059c: Backlog platform is one click and filtered idea groups open autom
   // Assert the inventory so an empty collection cannot pass the open checks.
   await expect(groups).toHaveCount(2);
   await expect(groups.first()).not.toHaveAttribute('open');
+  await openFilters(page);
   await page.getByRole('group', { name: 'Platform', exact: true }).getByRole('button', { name: 'LinkedIn', exact: true }).click();
   await expect(page).toHaveURL(/platform=LinkedIn/);
   await expect(groups).toHaveCount(2);
@@ -113,11 +116,12 @@ test('CS-059c: Backlog platform is one click and filtered idea groups open autom
   await checkAndCapture(page, info, 'backlog-ideas-filtered');
 });
 
-test('CS-059c: Posts common filters are visible, compose, and remain removable', async ({ page }, info) => {
+test('CS-059c: Posts filters open from one button, compose, and remain removable', async ({ page }, info) => {
   await page.goto('/review');
   // The summary includes a decorative arrow before its visible label.
   const disclosure = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /Filters/ }) });
   await expect(disclosure).not.toHaveAttribute('open');
+  await openFilters(page); // CS-097: every Posts filter sits behind the Filters button
   const platform = page.getByRole('group', { name: 'Target platform', exact: true });
   const review = page.getByRole('group', { name: 'Review status', exact: true });
   // Keep the first RSC navigation in flight: the second click must compose
@@ -140,7 +144,7 @@ test('CS-059c: Posts common filters are visible, compose, and remain removable',
   await expect(page).toHaveURL(/review=Pending/);
   await expect(disclosure.locator('summary')).toContainText('(2 on)');
   await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toHaveCount(1);
-  await expect(disclosure).not.toHaveAttribute('open');
+  await expect(disclosure).toHaveAttribute('open', '');
   // Axe runs against the settled document: wait for the committed navigation's title and results.
   await expect(page).toHaveTitle('Posts | Content Studio');
   await expect(page.getByText(/Showing 1 to \d+ of \d+/).first()).toBeVisible();
@@ -148,7 +152,7 @@ test('CS-059c: Posts common filters are visible, compose, and remain removable',
   await review.getByRole('button', { name: 'Not reviewed', exact: true }).click();
   await expect(page).not.toHaveURL(/review=Pending/);
   await expect(page).toHaveURL(/target=LinkedIn/);
-  await disclosure.locator('summary').click();
+  // Filters stay open across chip changes.
   await page.getByLabel('Source platform', { exact: true }).selectOption('LinkedIn');
   await expect(disclosure.locator('summary')).toContainText('(2 on)');
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
@@ -161,7 +165,7 @@ test('CS-059c: Fix issues keeps health folded and the existing full-page fix act
   const diagnostics = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Diagnostics$/ }) });
   await expect(diagnostics).not.toHaveAttribute('open');
   await checkAndCapture(page, info, 'fix-issues');
-  const stale = page.getByRole('article').filter({ hasText: 'SYN-L006: approval no longer matches' });
+  const stale = page.getByRole('article').filter({ hasText: 'Approval no longer matches the copy' }).filter({ hasText: 'Post SYN-L006' });
   await expect(stale.getByRole('link', { name: /Review/ })).toHaveAttribute('href', '/review/SYN-L006');
 });
 
@@ -190,6 +194,7 @@ test('CS-059j: equal no-match counts still announce a changed filter once', asyn
   await expect(live).toContainText('None of the');
   const previous = await live.locator('span').elementHandle();
   if (!previous) throw new Error('announcement missing');
+  await openFilters(page);
   await page.getByRole('group', { name: 'Target platform', exact: true }).getByRole('button', { name: 'X', exact: true }).click();
   await expect(page).toHaveURL(/target=X/);
   await expect(live).toHaveCount(1);
@@ -221,6 +226,7 @@ test('CS-059j: Posts announces only the committed result after a pending chip na
     if (route.request().headers().rsc === '1' && new URL(route.request().url()).searchParams.get('target') === 'LinkedIn') await pending;
     await route.continue();
   });
+  await openFilters(page);
   const platform = page.getByRole('group', { name: 'Target platform', exact: true });
   try {
     const request = page.waitForRequest(request => request.headers().rsc === '1' && new URL(request.url()).searchParams.get('target') === 'LinkedIn');
@@ -234,6 +240,7 @@ test('CS-059j: Posts announces only the committed result after a pending chip na
   await expect(live).not.toHaveText(before!);
   const committed = await live.textContent();
   await expect.poll(events).toEqual([`insert: ${committed}`]);
+  await openFilters(page);
   for (const label of ['Target platform', 'Review status']) {
     const group = page.getByRole('group', { name: label, exact: true });
     await expect(group.locator('button.bg-primary')).toHaveCount(1);
