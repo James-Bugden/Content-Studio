@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 async function confirm(result: object) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: false, ...result }))));
   render(<PromoteConfirm libraryId="SYN-L005" contentId="2026-10-01-MAIN-LI" slotLabel="Synthetic slot" libraryRevision="library-rev" scheduleRevision="slot-rev" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm and write to Synthetic slot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule for Synthetic slot' }));
   const region = await screen.findByRole('code' in result && result.code === 'STALE_READ' ? 'status' : 'alert');
   return region.querySelector('.text-ink')!.textContent;
 }

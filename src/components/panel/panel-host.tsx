@@ -10,7 +10,7 @@ import { panelHref } from './open-panel-link';
 import { BacklogPostPanel } from './backlog-post-panel';
 import { SlotPanel } from './slot-panel';
 import { useBacklogNavigation } from '../backlog/backlog-navigation';
-import { classifyShortcut, enabledButton, listPostIds, neighbour } from './shortcuts';
+import { classifyShortcut, enabledButton, ensurePanelFocus, listPostIds, neighbour } from './shortcuts';
 import { isTypingTarget } from '../keyboard';
 import { buttonClass } from '../button-styles';
 import { LIBRARY_BACKLOG_PAGE_SIZE } from '@/domain/library-backlog';
@@ -37,6 +37,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const ref = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const navigationEpoch = useRef(0);
   const { navigation, setSearch, setSearchPage, setResult, refreshTotals } = useBacklogNavigation();
   const [moving, setMoving] = useState(false);
@@ -107,18 +108,50 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // Not on the first button (Save & next): a stray Enter must not move to another post.
+      body.current?.focus({ preventScroll: true });
+    }
     if (!open && el.open) el.close();
   }, [open]);
 
+  const onBacklog = pathname === '/backlog';
+  // Outside the Backlog the order is the list behind the panel: its post links, top to bottom.
+  const [listIds, setListIds] = useState<string[]>([]);
+  // The last list order that contained the open post. An approved post may drop out of the list behind the
+  // panel; J/K must still know where it was, so the next one opens.
+  const lastIds = useRef<string[]>([]);
+  useEffect(() => {
+    if (onBacklog || !post) return;
+    const live = listPostIds();
+    if (live.includes(post)) lastIds.current = live;
+    const ids = lastIds.current;
+    queueMicrotask(() => setListIds((previous) => (previous.join('|') === ids.join('|') ? previous : ids)));
+  });
+  // Saving, approving or moving on disables or replaces the button that had focus, which would drop it to the page
+  // behind the panel and stop every shortcut. When that happens, put it back inside the panel.
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => ensurePanelFocus(el, body.current));
+    });
+    observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [open]);
+
   const index = navigation && post ? navigation.ids.indexOf(post) : -1;
-  const hasPrevious = index > 0 || index === 0 && (navigation?.page ?? 1) > 1;
-  const hasNext = index >= 0 && (index < (navigation?.ids.length ?? 0) - 1 || (navigation?.page ?? 1) < (navigation?.totalPages ?? 1));
+  const hasPrevious = onBacklog ? index > 0 || index === 0 && (navigation?.page ?? 1) > 1 : Boolean(post && neighbour(listIds, post, -1));
+  const hasNext = onBacklog ? index >= 0 && (index < (navigation?.ids.length ?? 0) - 1 || (navigation?.page ?? 1) < (navigation?.totalPages ?? 1)) : Boolean(post && neighbour(listIds, post, 1));
 
   const position = navigation && post && index >= 0 ? `${(navigation.page - 1) * LIBRARY_BACKLOG_PAGE_SIZE + index + 1} of ${navigation.total}` : undefined;
   const nextOnPage = navigation && index >= 0 ? navigation.ids[index + 1] ?? null : null;
 
   function moveTo(direction: -1 | 1) {
+    if (!onBacklog) { moveInList(direction); return; }
     if (!navigation || !post || moving) return;
     guard(async () => {
       const epoch = navigationEpoch.current;
@@ -172,7 +205,8 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
 
   /** J/K on Next up and Review: follow the post links in page order (#247). */
   function moveInList(direction: -1 | 1): boolean {
-    const target = post ? neighbour(listPostIds(), post, direction) : null;
+    const live = listPostIds();
+    const target = post ? neighbour(post && live.includes(post) ? live : lastIds.current, post, direction) : null;
     if (!target) return false;
     guard(() => router.replace(panelHref(pathname, params, { post: target }), { scroll: false }));
     return true;
@@ -193,7 +227,6 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
     if (target && target.closest('dialog') !== ref.current) return;
     const action = classifyShortcut(event, isTypingTarget(event.target));
     if (!action) return;
-    const onBacklog = pathname === '/backlog';
     if (action === 'approve-and-queue') {
       if (!post) return;
       event.preventDefault();
@@ -201,7 +234,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
       return;
     }
     if (action === 'save-and-next') {
-      if (post && onBacklog) { event.preventDefault(); saveAndNext(); }
+      if (post) { event.preventDefault(); saveAndNext(); }
       return;
     }
     if (action === 'save-draft') {
@@ -237,7 +270,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
           <div className="flex h-full flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-4 py-2">
               <p className="text-xs font-semibold tracking-wide text-ink-soft">{post ? 'Post' : slot ? 'Schedule slot' : 'Backlog idea'}</p>
-              {post && pathname === '/backlog' ? <nav aria-label="Move between posts" className="ml-auto flex gap-2 text-sm">
+              {post ? <nav aria-label="Move between posts" className="ml-auto flex gap-2 text-sm">
                 <button type="button" aria-keyshortcuts="K ArrowUp" title="Previous post (K or ↑)" disabled={!hasPrevious || moving} onClick={() => moveTo(-1)} className="min-h-11 rounded border border-line px-2 disabled:opacity-40">Previous</button>
                 <button type="button" aria-keyshortcuts="J ArrowDown" title="Next post (J or ↓)" disabled={!hasNext || moving} onClick={() => moveTo(1)} className="min-h-11 rounded border border-line px-2 disabled:opacity-40">Next</button>
                 <button type="button" data-shortcut="save-and-next" aria-keyshortcuts="Control+Enter Meta+Enter" title={hasNext ? 'Save this draft if changed, then open the next post (Ctrl or Cmd + Enter)' : 'Save this draft (last post in these results)'} disabled={moving} onClick={saveAndNext} className={buttonClass('primary')}>
@@ -250,9 +283,9 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
             </div>
             {moving ? <StateView kind="loading" title="Loading adjacent post…" /> : null}
             {navigationError ? <InlineResult tone="error">{navigationError} <button type="button" className="min-h-11 font-semibold underline" onClick={() => moveTo(failedDirection)}>Try again</button></InlineResult> : null}
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none">
               {post && pathname === '/backlog' ? <BacklogPostPanel key={post} libraryId={post} nextId={nextOnPage} position={position} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
-              {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} /> : null}
+              {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
               {slot ? <SlotPanel key={slot} contentId={slot} /> : null}
               {queue ? <QueuePanel key={queue} libraryId={queue} /> : null}
             </div>

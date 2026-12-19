@@ -7,6 +7,7 @@ import type { HookAlternative, HookScores } from '@/domain/hook-frameworks';
 import type { StepResult } from '@/domain/mutation';
 import { newOperationId, postJson } from '@/lib/client/api';
 import { buttonClass } from '../button-styles';
+import { storeName, type ContentStoreName } from './store-name';
 import { InlineResult } from '../inline-result';
 import { RecoveryPanel } from '../recovery-panel';
 import { StateView } from '../state-view';
@@ -47,7 +48,7 @@ type Sel =
   | { kind: 'error'; message: string };
 
 export type HookPanelProps = {
-  contentStore?: 'Sheet' | 'database';
+  contentStore?: ContentStoreName;
   libraryId: string;
   platform: string;
   currentHook: string;
@@ -67,7 +68,7 @@ export type HookPanelProps = {
 };
 
 export function HookPanel(props: HookPanelProps) {
-  const { libraryId, currentHook, text, dirty, markdownOk, sheetRevision, sectionHash, canEdit, onChanged, onUseHook, contentStore = 'Sheet' } = props;
+  const { libraryId, currentHook, text, dirty, markdownOk, sheetRevision, sectionHash, canEdit, onChanged, onUseHook, contentStore = 'Content Studio' } = props;
   const headingId = useId();
   const groupName = useId();
   const [gen, setGen] = useState<Gen>({ kind: 'idle' });
@@ -163,7 +164,7 @@ export function HookPanel(props: HookPanelProps) {
         message:
           body.details?.reason === 'opening_mismatch'
             ? 'The draft no longer opens with the current hook, so the opening cannot be swapped safely. Edit the opening by hand, save, then generate again.'
-            : `The ${contentStore} and the Markdown disagree, so nothing was written. Reconcile the draft first, then generate again.`,
+            : `${storeName(contentStore)} and the Markdown disagree, so nothing was written. Reconcile the draft first, then generate again.`,
       });
       return;
     }
@@ -206,8 +207,8 @@ export function HookPanel(props: HookPanelProps) {
       {sel.kind === 'done' ? (
         <InlineResult tone="success">
           {sel.choice === 'alternative'
-            ? `Hook updated: the ${contentStore} hook fields and the opening of the draft were saved together.`
-            : `Kept the current hook. The three suggestions were recorded as alternatives in the ${contentStore}.`}
+            ? `Hook updated: ${storeName(contentStore)} hook fields and the opening of the draft were saved together.`
+            : `Kept the current hook. The three suggestions were recorded as alternatives in ${storeName(contentStore)}.`}
         </InlineResult>
       ) : null}
       {sel.kind === 'applied' ? <InlineResult tone="success">Hook put at the top of the draft. Save to keep it, or Undo.</InlineResult> : null}

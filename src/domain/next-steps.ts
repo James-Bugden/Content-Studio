@@ -98,17 +98,17 @@ export type NextStep = {
 };
 
 const LIB_STEP: Partial<Record<GateCode, Omit<NextStep, 'why'>>> = {
-  UNRECOGNISED_VALUE: { kind: 'fix_sheet', action: 'Fix in Sheet', urgency: 'now' },
-  MISSING_IDENTITY: { kind: 'fix_sheet', action: 'Fix in Sheet', urgency: 'now' },
+  UNRECOGNISED_VALUE: { kind: 'fix_sheet', action: 'Fix this post', urgency: 'now' },
+  MISSING_IDENTITY: { kind: 'fix_sheet', action: 'Fix this post', urgency: 'now' },
   DUPLICATE_CHECK: { kind: 'decide_duplicate', action: 'Decide duplicate', urgency: 'now' },
   DUPLICATE_CONFIRMED: { kind: 'fix_copy', action: 'Skip or rewrite', urgency: 'later' },
-  DUPLICATE_UNCHECKED: { kind: 'fix_sheet', action: 'Run duplicate QA', urgency: 'soon' },
+  DUPLICATE_UNCHECKED: { kind: 'fix_sheet', action: 'Check for duplicates', urgency: 'soon' },
   MISSING_COPY: { kind: 'fix_copy', action: 'Write draft', urgency: 'soon' },
-  MISSING_SOURCE_LINK: { kind: 'fix_sheet', action: 'Link Markdown', urgency: 'soon' },
+  MISSING_SOURCE_LINK: { kind: 'fix_sheet', action: 'Link the source file', urgency: 'soon' },
   MARKDOWN_MISMATCH: { kind: 'fix_copy', action: 'Reconcile copy', urgency: 'now' },
   HOOK_MISSING: { kind: 'fix_copy', action: 'Choose hook', urgency: 'soon' },
   VISUAL_UNDECIDED: { kind: 'choose_image', action: 'Choose image', urgency: 'soon' },
-  VISUAL_INVALID: { kind: 'fix_sheet', action: 'Fix image setting', urgency: 'now' },
+  VISUAL_INVALID: { kind: 'fix_sheet', action: 'Fix the image', urgency: 'now' },
   SCREENSHOT_REUSED: { kind: 'choose_image', action: 'Change image', urgency: 'now' },
   SCREENSHOT_UNCERTAIN: { kind: 'wait', action: 'Retry check', urgency: 'later' },
   REVIEW_PENDING: { kind: 'review', action: 'Review', urgency: 'soon' },
@@ -154,7 +154,7 @@ export function slotNextStep(c: SlotContext): NextStep {
   const stage = p.contentStage?.ok ? p.contentStage.value : null;
   const hasCopy = Boolean(p.hook.trim() || p.content.trim() || p.chineseContent.trim());
   if (!p.typefullyStatus.ok || (p.contentStage && !p.contentStage.ok)) {
-    return { kind: 'fix_sheet', action: 'Fix in Sheet', why: 'A status cell holds a value Content Studio does not recognise.', urgency: 'now' };
+    return { kind: 'fix_sheet', action: 'Fix this post', why: 'The status of this slot is not one Content Studio recognises.', urgency: 'now' };
   }
   if (status === 'Published') {
     return c.staleSync
@@ -168,7 +168,7 @@ export function slotNextStep(c: SlotContext): NextStep {
         : { kind: 'wait', action: 'Waiting for X', why: 'Filled from the X post at the same time once it is approved.', urgency: 'later' };
     }
     if (c.past) return { kind: 'done', action: 'Missed', why: 'This slot passed without a post.', urgency: 'none' };
-    if (!p.publishTime.trim()) return { kind: 'fix_sheet', action: 'Set time', why: 'No publish time is set for this slot, so it cannot be scheduled.', urgency: 'later' };
+    if (!p.publishTime.trim()) return { kind: 'fix_sheet', action: 'Set time', why: 'This slot has no publish time, so it cannot be scheduled.', urgency: 'later' };
     return { kind: 'fill_slot', action: 'Fill slot', why: 'Open slot. Pick a Ready post for it.', urgency: 'soon' };
   }
   if (platform === 'X' && c.zh === 'stale') return { kind: 'update_chinese', action: 'Update Chinese', why: 'The X copy changed after the Threads version was made.', urgency: 'now' };

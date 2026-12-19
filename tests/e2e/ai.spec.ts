@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { openMoreChecks } from './support/more-checks';
 
 /**
  * CS-009 English QA, CS-010 hook review and CS-011 X to Threads zh-TW journeys (T1)
@@ -55,6 +56,7 @@ test('the server-rendered draft waits for hydration before accepting edits (CS-0
 test('ENQA-01/02: a British spelling finding applies only its range, and Save persists it', async ({ page }) => {
   await page.goto('/review/SYN-L001');
   await editor(page).fill(QA_TEXT);
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   const color = finding(page, 'color');
   await expect(color).toBeVisible();
@@ -72,7 +74,7 @@ test('ENQA-01/02: a British spelling finding applies only its range, and Save pe
   // Accepting does not save; the normal Save flow does.
   expect((await editorModel(page)).markdown.body).not.toContain('colour');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   const model = await editorModel(page);
   expect(model.markdown.body).toBe('We organise the colour of the offer.\n\nScope decides the salary band.');
   expect(model.sheet.draft).toBe(model.markdown.body);
@@ -81,6 +83,7 @@ test('ENQA-01/02: a British spelling finding applies only its range, and Save pe
 test('ENQA-03: typing after a check makes Accept refuse', async ({ page }) => {
   await page.goto('/review/SYN-L001');
   await editor(page).fill(QA_TEXT);
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(finding(page, 'color')).toBeVisible();
   await editor(page).press('End');
@@ -95,15 +98,17 @@ test('ENQA-03: typing after a check makes Accept refuse', async ({ page }) => {
 test('AI-01: an AI failure shows an error and the draft stays editable and savable', async ({ page }) => {
   await page.goto('/review/SYN-L001');
   await control(page.request, { kind: 'ai_fail', code: 'PROVIDER_UNAVAILABLE' });
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(page.getByText('The English check did not finish')).toBeVisible();
   await expect(page.locator('[data-state="provider_error"]')).toBeVisible();
   await editor(page).fill('Still editable after the AI failed.');
   await expect(editor(page)).toHaveValue('Still editable after the AI failed.');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   // A malformed reply that cannot be repaired is also a typed failure, never a fake result.
   await control(page.request, { kind: 'ai_fail', malformed: 2 });
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three hooks' }).click();
   await expect(page.getByText('Hook suggestions did not finish')).toBeVisible();
   await expect(alternatives(page)).toHaveCount(0);
@@ -112,6 +117,7 @@ test('AI-01: an AI failure shows an error and the draft stays editable and savab
 test('HOOK-01/02/04: three scored alternatives with LinkedIn checks, and nothing is written', async ({ page }) => {
   const before = await editorModel(page);
   await page.goto('/review/SYN-L001');
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three hooks' }).click();
   await expect(alternatives(page)).toHaveCount(3);
   for (let i = 0; i < 3; i += 1) {
@@ -138,6 +144,7 @@ test('HOOK-03: choosing an alternative puts it at the top of the draft; one Save
   const before = await editorModel(page);
   await page.goto('/review/SYN-L001');
   const original = await editor(page).inputValue();
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three hooks' }).click();
   await expect(alternatives(page)).toHaveCount(3);
   const chosen = (await alternatives(page).nth(1).locator('.copy').first().innerText()).trim();
@@ -157,7 +164,7 @@ test('HOOK-03: choosing an alternative puts it at the top of the draft; one Save
   await expect(editor(page)).toHaveValue(applied);
   // One ordinary Save writes the text and the hook together.
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   const model = await editorModel(page);
   expect(model.sheet.hook).toBe(chosen);
   expect(model.markdown.body.startsWith(`${chosen}\n`)).toBe(true);
@@ -169,6 +176,7 @@ test('HOOK-03: choosing an alternative puts it at the top of the draft; one Save
 
 test('HOOK: choosing works on unsaved text, but suggestions go stale once the draft changes', async ({ page }) => {
   await page.goto('/review/SYN-L001');
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three hooks' }).click();
   await expect(alternatives(page)).toHaveCount(3);
   await alternatives(page).nth(0).getByRole('radio').check();
@@ -178,6 +186,7 @@ test('HOOK: choosing works on unsaved text, but suggestions go stale once the dr
   await expect(page.getByText('The draft changed; generate again.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use this hook' })).toBeDisabled();
   // Generating again on the unsaved text works, and choosing keeps the unsaved edit.
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three new hooks' }).click();
   await expect(alternatives(page)).toHaveCount(3);
   const chosen = (await alternatives(page).nth(0).locator('.copy').first().innerText()).trim();
@@ -243,6 +252,7 @@ test('ZHTW-01: a non-eligible X row lists its blockers and cannot generate', asy
 test('viewer sees the panels without actions, and the AI APIs refuse', async ({ page }) => {
   await signInAs(page.request, 'viewer');
   await page.goto('/review/SYN-L001');
+  await openMoreChecks(page);
   await expect(page.getByRole('heading', { name: 'English check' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Hook review' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check English' })).toHaveCount(0);
@@ -261,8 +271,10 @@ test('synthetic AI screens render without horizontal overflow', async ({ page },
   const dir = process.env.CS_SHOT_DIR;
   await page.goto('/review/SYN-L001');
   await editor(page).fill(QA_TEXT);
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(finding(page, 'color')).toBeVisible();
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Suggest three hooks' }).click();
   await expect(alternatives(page)).toHaveCount(3);
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

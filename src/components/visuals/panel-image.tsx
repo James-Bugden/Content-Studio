@@ -10,7 +10,9 @@ import { VisualEditor } from './visual-editor';
 import { useDirtyGuard } from '../use-dirty-guard';
 import { isAnyDirty, serverSnapshot, subscribeDirty } from '../dirty-store';
 
-export function PanelImage({ initial, imageBrief, canEdit, copyDirty, onChanged }: {
+export function PanelImage({ initial, imageBrief, canEdit, copyDirty, onChanged, bare = false }: {
+  /** Inside the panel's single Image section: no box or heading of its own. */
+  bare?: boolean;
   initial: VisualItemView; imageBrief?: string; canEdit: boolean; copyDirty: boolean; onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,8 +50,9 @@ export function PanelImage({ initial, imageBrief, canEdit, copyDirty, onChanged 
     requestAnimationFrame(() => advanced.current?.scrollIntoView({ block: 'nearest' }));
   }
 
-  return <section id="panel-image" aria-labelledby="panel-image-heading" className="min-w-0 space-y-3 rounded-lg border border-line bg-card p-3">
-    <h3 id="panel-image-heading" className="font-semibold">Image</h3>
+  const Wrap = bare ? 'div' : 'section';
+  return <Wrap {...(bare ? {} : { id: 'panel-image', 'aria-labelledby': 'panel-image-heading' })} className={bare ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-lg border border-line bg-card p-3'}>
+    {bare ? null : <h3 id="panel-image-heading" className="font-semibold">Image</h3>}
     <p><strong>{undecided ? 'Image decision needed' : noImage ? 'No image needed' : 'Needs an image'}</strong></p>
     <p className="text-sm">{initialReason || 'Reason not recorded.'}</p>
     {canEdit ? <div className="space-y-2">
@@ -73,5 +76,5 @@ export function PanelImage({ initial, imageBrief, canEdit, copyDirty, onChanged 
       {editorMounted ? <VisualEditor initial={initial} canEdit={canEdit && !copyDirty && !reasonDirty} onChanged={onChanged} /> : null}
     </details>
     <GuardedLink href={`/visuals/${encodeURIComponent(initial.libraryId)}`} className="inline-flex min-h-11 items-center text-sm underline">Open full image editor</GuardedLink>
-  </section>;
+  </Wrap>;
 }

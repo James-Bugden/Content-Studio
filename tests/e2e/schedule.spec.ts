@@ -40,8 +40,8 @@ test('SCHED-02: preview lists every written cell, confirm writes into the slot',
   await expect(table.getByRole('rowheader', { name: 'Hook', exact: true })).toBeVisible();
   await expect(table.getByRole('rowheader', { name: 'Source MD / Drive Link' })).toBeVisible();
   await expect(table.getByRole('rowheader', { name: 'Content ID' })).toHaveCount(0);
-  await page.getByRole('button', { name: /Confirm and write to Thu 1 Oct \u00b7 21:00/ }).click();
-  await expect(page.getByText(/Scheduled into 2026-10-01-MAIN-LI/)).toBeVisible();
+  await page.getByRole('button', { name: /Schedule for Thu 1 Oct \u00b7 21:00/ }).click();
+  await expect(page.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeVisible();
 
   await page.goto('/schedule?week=2026-10-01');
   const card = visibleDay(page, '2026-10-01').locator('[data-content-id="2026-10-01-MAIN-LI"]');
@@ -53,8 +53,8 @@ test('SCHED-02: preview lists every written cell, confirm writes into the slot',
 
 test('SCHED-03: a double confirm fills one slot only', async ({ page }) => {
   await page.goto('/ready/SYN-L005/promote?slot=2026-10-01-MAIN-LI');
-  await page.getByRole('button', { name: /Confirm and write/ }).dblclick();
-  await expect(page.getByText(/Scheduled into 2026-10-01-MAIN-LI/)).toBeVisible();
+  await page.getByRole('button', { name: /Schedule for/ }).dblclick();
+  await expect(page.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeVisible();
   await page.goto('/schedule?week=2026-10-01');
   await expect(page.locator('[data-content-id]').filter({ visible: true, hasText: 'A counteroffer is information, not an insult.' })).toHaveCount(1);
   await page.goto('/ready/SYN-L005/promote');

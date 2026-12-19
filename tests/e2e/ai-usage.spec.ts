@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { openMoreChecks } from './support/more-checks';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -11,6 +12,7 @@ test('AI button records tokens, account meter opens history, owner cap pauses ge
   const draft = page.getByLabel(/Post copy/);
   await expect(draft).toBeEditable();
   await draft.fill('Synthetic color for the usage check.');
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(page.locator('[data-finding]').first()).toBeVisible();
   await page.getByLabel('Account menu').click();
@@ -33,6 +35,7 @@ test('AI button records tokens, account meter opens history, owner cap pauses ge
   await page.goto('/review/SYN-L001');
   await expect(draft).toBeEditable();
   const before = await draft.inputValue();
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(page.getByText('Monthly AI limit reached', { exact: true })).toBeVisible();
   await expect(draft).toBeEditable(); await expect(draft).toHaveValue(before);
@@ -44,6 +47,7 @@ test('account meter warns at 80% and private usage rejects viewers and cross-ori
   await page.goto('/review/SYN-L001');
   await expect(page.getByLabel(/Post copy/)).toBeEditable();
   await page.getByLabel(/Post copy/).fill('Synthetic color for the warning check.');
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(page.locator('[data-finding]').first()).toBeVisible();
   const summary = await (await page.request.get('/api/ai-usage')).json();
@@ -78,6 +82,7 @@ test('AI-MODEL-1 AI-MODEL-6 owner picks the model on /ai-usage; the next AI call
   await page.goto('/review/SYN-L001');
   await expect(page.getByLabel(/Post copy/)).toBeEditable();
   await page.getByLabel(/Post copy/).fill('Synthetic color for the model check.');
+  await openMoreChecks(page);
   await page.getByRole('button', { name: 'Check English', exact: true }).click();
   await expect(page.locator('[data-finding]').first()).toBeVisible();
   const summary = await (await page.request.get('/api/ai-usage')).json();

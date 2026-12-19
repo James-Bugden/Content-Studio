@@ -63,12 +63,12 @@ test('TYPE-01: an existing Draft ID shows the linked view with three labelled pa
   await page.goto(`/schedule/${X2}`);
   await expect(page.getByRole('heading', { name: 'Row facts' })).toBeVisible();
   await expect(page.locator('[data-typefully-state="linked"]')).toBeVisible();
-  await expect(pane(page, 'Sheet working copy')).toContainText('(edited)');
-  await expect(pane(page, 'Sheet final copy')).toContainText('Empty');
+  await expect(pane(page, 'Content Studio working copy')).toContainText('(edited)');
+  await expect(pane(page, 'Content Studio final copy')).toContainText('Empty');
   await expect(pane(page, 'Typefully current text')).toContainText('before you name a number');
   await expect(page.getByText(/Which is newer:/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Take Typefully’s text into Final Content' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send the Sheet text to Typefully' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take Typefully’s text into the final text' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send the Content Studio text to Typefully' })).toBeVisible();
 });
 
 test('TYPE-02: no match, then a double click on create makes one planned draft and one link', async ({ page }) => {
@@ -77,13 +77,16 @@ test('TYPE-02: no match, then a double click on create makes one planned draft a
   await expect(page.getByText(/does not publish automatically/)).toBeVisible();
   await page.getByRole('button', { name: 'Create a planned draft in Typefully' }).dblclick();
   await expect(page.getByText(/planned draft in Typefully and linked it|earlier attempt had already created/)).toBeVisible();
-  await expect(pane(page, 'Typefully current text')).toContainText('Old post using a screenshot.');
+  // CS-096: a just-created draft matches the post, so there is one line instead of a three-column comparison.
+  await expect(page.locator('[data-typefully-match]')).toContainText('Linked. Typefully matches this post.');
+  await expect(pane(page, 'Typefully current text')).toHaveCount(0);
   const view = await detail(page.request, LI2);
   expect(view.row.draftId).toMatch(/^SYNTH-TF-\d+$/);
   expect(view.panel.kind).toBe('linked');
   const li = await drafts(page.request, 'LinkedIn');
   expect(li).toHaveLength(1);
   expect(li[0]!.id).toBe(view.row.draftId);
+  expect(li[0]!.text).toContain('Old post using a screenshot.');
   expect(li[0]!.status).not.toBe('Scheduled');
 });
 
@@ -125,15 +128,15 @@ test('TYPE-03: ambiguous candidates are never auto-linked and need an explicit p
   expect(await drafts(page.request, 'LinkedIn')).toHaveLength(2);
 
   await second.getByRole('button', { name: 'Link this draft' }).click();
-  await expect(page.getByText(`Linked Typefully draft ${b} to ${LI2}.`)).toBeVisible();
+  await expect(page.getByText("Linked the Typefully draft to this post.")).toBeVisible();
   expect((await detail(page.request, LI2)).row.draftId).toBe(b);
 });
 
 test('TYPE-04: exact Unicode and whitespace land in Final Content; Content is unchanged', async ({ page }) => {
   await tf(page.request, { type: 'edit', draftId: 'SYNTH-TF-1003', text: EXOTIC });
   await page.goto(`/schedule/${X2}`);
-  await page.getByRole('button', { name: 'Take Typefully’s text into Final Content' }).click();
-  await expect(page.getByText(/exact text is now in Final Content/)).toBeVisible();
+  await page.getByRole('button', { name: 'Take Typefully’s text into the final text' }).click();
+  await expect(page.getByText(/exact text is now the final text/)).toBeVisible();
   const view = await detail(page.request, X2);
   expect(view.panel.comparison?.sheetFinal).toBe(EXOTIC);
   expect(view.panel.comparison?.typefully).toBe(EXOTIC);
@@ -142,16 +145,16 @@ test('TYPE-04: exact Unicode and whitespace land in Final Content; Content is un
 
 test('TYPE-05: both sides edited after a sync is a conflict; nothing is overwritten until an explicit choice', async ({ page }) => {
   await page.goto(`/schedule/${X2}`);
-  await page.getByRole('button', { name: 'Take Typefully’s text into Final Content' }).click();
-  await expect(page.getByText(/exact text is now in Final Content/)).toBeVisible();
+  await page.getByRole('button', { name: 'Take Typefully’s text into the final text' }).click();
+  await expect(page.getByText(/exact text is now the final text/)).toBeVisible();
 
   await scheduleEdit(page.request, X2, 'Final Content', 'Sheet edit after the sync');
   await tf(page.request, { type: 'edit', draftId: 'SYNTH-TF-1003', text: 'Typefully edit after the sync' });
   await page.reload();
   await expect(page.getByText(/Both changed after the last sync/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Take Typefully’s text into Final Content' }).click();
-  const syncDialog = page.getByRole('dialog', { name: 'Final Content was edited in the Sheet' });
+  await page.getByRole('button', { name: 'Take Typefully’s text into the final text' }).click();
+  const syncDialog = page.getByRole('dialog', { name: 'The final text was edited in Content Studio' });
   await expect(syncDialog).toBeVisible();
   await expect(syncDialog.getByRole('region', { name: 'Current' })).toContainText('Sheet edit after the sync');
   await expect(syncDialog.getByRole('region', { name: 'Proposed' })).toContainText('Typefully edit after the sync');
@@ -160,15 +163,15 @@ test('TYPE-05: both sides edited after a sync is a conflict; nothing is overwrit
   expect(view.panel.comparison?.typefully).toBe('Typefully edit after the sync');
   await syncDialog.getByRole('button', { name: 'Close and decide later' }).click();
 
-  await page.getByRole('button', { name: 'Send the Sheet text to Typefully' }).click();
+  await page.getByRole('button', { name: 'Send the Content Studio text to Typefully' }).click();
   const pushDialog = page.getByRole('dialog', { name: 'Typefully was edited' });
   await expect(pushDialog).toBeVisible();
   view = await detail(page.request, X2);
   expect(view.panel.comparison?.sheetFinal).toBe('Sheet edit after the sync');
   expect(view.panel.comparison?.typefully).toBe('Typefully edit after the sync');
 
-  await pushDialog.getByRole('button', { name: 'Take Typefully’s text into Final Content' }).click();
-  await expect(page.getByText(/exact text is now in Final Content/)).toBeVisible();
+  await pushDialog.getByRole('button', { name: 'Take Typefully’s text into the final text' }).click();
+  await expect(page.getByText(/exact text is now the final text/)).toBeVisible();
   view = await detail(page.request, X2);
   expect(view.panel.comparison?.sheetFinal).toBe('Typefully edit after the sync');
   expect(view.panel.comparison?.sheetWorking).toBe(X2_CONTENT);
@@ -231,7 +234,7 @@ test('PUB-04: a post link disagreement is reported, not corrected', async ({ pag
   await page.goto(`/published/${X1}`);
   const x = page.getByRole('article', { name: `X ${X1}` });
   await x.getByRole('button', { name: 'Sync analytics' }).click();
-  await expect(x.getByText(/Post Link in the Sheet differs from Typefully. Nothing was changed/)).toBeVisible();
+  await expect(x.getByText(/The post link in Content Studio differs from Typefully. Nothing was changed/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole('link', { name: /Open the post/ })).toHaveAttribute('href', 'https://x.com/example/status/999');
 });
@@ -241,8 +244,8 @@ test('viewer sees the pages but no actions, and every Typefully write API is 403
   await page.goto(`/schedule/${X2}`);
   await expect(pane(page, 'Typefully current text')).toBeVisible();
   await expect(page.getByText(/Read only: only the owner/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Take Typefully’s text into Final Content' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send the Sheet text to Typefully' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Take Typefully’s text into the final text' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send the Content Studio text to Typefully' })).toHaveCount(0);
   await page.goto('/published');
   await expect(page.getByRole('article', { name: `X ${X1}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sync analytics' })).toHaveCount(0);

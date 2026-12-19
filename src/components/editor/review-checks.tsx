@@ -25,9 +25,9 @@ export function ReviewChecks({ model, revision, disabled, onSaved }: { model: Ed
   }
   return <section aria-label="Approval checks" className="space-y-3 rounded-lg border border-line p-3">
     <h3 className="font-semibold">Approval checks</h3>
-    {model.gates.blockers.filter(g => !/^(VISUAL_|SCREENSHOT_|REVIEW_PENDING|REVIEW_CHANGES_REQUESTED)/.test(g.code)).map((g, i) => <p key={`${g.code}-${i}`} className="text-base">{g.field}: {g.nextAction}</p>)}
+    {model.gates.blockers.filter(g => !/^(VISUAL_|SCREENSHOT_|REVIEW_PENDING|REVIEW_CHANGES_REQUESTED)/.test(g.code)).map((g, i) => <p key={`${g.code}-${i}`} className="text-base">{g.message} {g.nextAction}.</p>)}
     <div className="flex flex-wrap gap-3">
-      <label className="min-w-0 text-sm">Duplicate QA<select className="mt-1 block min-h-11 rounded-md border border-line bg-card px-3 text-base" disabled={disabled || busy} value={model.qa?.duplicate ?? ''} onChange={e => void save('duplicateQa', e.target.value)}>
+      <label className="min-w-0 text-sm">Duplicate check<select className="mt-1 block min-h-11 rounded-md border border-line bg-card px-3 text-base" disabled={disabled || busy} value={model.qa?.duplicate ?? ''} onChange={e => void save('duplicateQa', e.target.value)}>
         <option value="" disabled>Choose a decision</option>{DUPLICATE_QA.map(v => <option key={v} value={v}>{v === 'PASS' ? 'No duplicate' : v === 'CHECK' ? 'Needs checking' : v === 'DUPLICATE' ? 'Confirmed duplicate' : 'Unchecked'}</option>)}
       </select></label>
     </div>

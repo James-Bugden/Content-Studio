@@ -203,8 +203,7 @@ test('Backlog editor is focused and the post list fits a narrow phone', async ({
   await region.locator('[data-backlog-id]:visible').first().getByRole('link', { name: /^Edit / }).click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('textbox', { name: /Post copy/ })).toBeVisible();
-  await expect(panel.locator('summary').filter({ hasText: 'English check' })).toBeVisible();
-  await expect(panel.locator('summary').filter({ hasText: 'Hook review' })).toBeVisible();
+  await expect(panel.locator('summary').filter({ hasText: 'More checks' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(panel.getByRole('textbox', { name: /Post copy/ })).toBeVisible();
@@ -561,7 +560,7 @@ test('keyboard review: / focuses search, J/K and arrows move posts, Ctrl+S saves
 
   // Cmd/Ctrl+S saves from inside the textarea.
   await copy.press('Control+s');
-  await expect(panel.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(panel.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   await close.focus();
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/post=/);
@@ -643,7 +642,7 @@ test('full post copy loads on demand in the guarded panel', async ({ page }) => 
 test('the post editor saves a chosen hook to the Sheet under the hook alternatives (CS-056)', async ({ page }) => {
   await page.goto('/backlog?post=SYN-L001');
   const panel = page.getByRole('dialog');
-  await expect(panel.getByRole('heading', { name: 'Hook alternatives' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Hook', exact: true })).toBeVisible();
   const field = panel.getByLabel('Chosen hook');
   await expect(field).toHaveValue('Most people negotiate the salary.');
   await expect(panel.getByRole('button', { name: 'Save hook' })).toBeDisabled();

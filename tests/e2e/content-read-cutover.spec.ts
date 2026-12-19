@@ -58,7 +58,7 @@ test('MIG-11: Sheet save succeeds during copy failure, next import repairs the v
   await page.getByLabel(/Post copy/).fill('Synthetic Phase C saved copy 漢字 🙂\n\nExact trailing spaces  ');
   await control({ kind: 'db_fail_next', op: 'write', code: 'PROVIDER_UNAVAILABLE' });
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText('Saved to the master Markdown and mirrored to the Sheet.')).toBeVisible();
+  await expect(page.getByText('Saved to the master Markdown and Content Studio.')).toBeVisible();
   await expect(page.getByText('Saved in the Sheet. Database refresh pending;', { exact: false })).toBeVisible();
   await expect(page.getByLabel(/Post copy/)).toHaveValue('Synthetic Phase C saved copy 漢字 🙂\n\nExact trailing spaces  ');
   await page.screenshot({ path: `test-results/cutover-save-${test.info().project.name}.png`, fullPage: true });

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { MAX_OPTIONS, type ImageOption } from '@/domain/image-options';
 import type { ImageOutcome, ImageState } from '@/domain/image-pipeline';
@@ -20,7 +21,13 @@ type Extra = { optionId?: string; sketch?: string; renderBrief?: Record<string, 
  * option approves that sketch and renders the real image in one step (#248).
  * Posts checked before options existed keep the single-sketch controls.
  */
-export function ImageSection({ libraryId, canEdit, dirty = false }: { libraryId: string; canEdit: boolean; dirty?: boolean }) {
+export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, checkHost = null }: {
+  libraryId: string; canEdit: boolean; dirty?: boolean;
+  /** Inside the panel's single Image section: no box or heading of its own. */
+  bare?: boolean;
+  /** Where the "Check images" button goes (under More checks). Without it the button stays in the section. */
+  checkHost?: HTMLElement | null;
+}) {
   const router = useRouter();
   const [image, setImage] = useState<ImageState | null>(null);
   const [busy, setBusy] = useState<'' | 'make' | 'more' | 'check' | 'force' | 'other'>('');
@@ -145,8 +152,10 @@ export function ImageSection({ libraryId, canEdit, dirty = false }: { libraryId:
 
   const options = image?.options ?? [];
   const working = busy !== '';
-  return <section id="image-section" aria-labelledby="image-section-heading" className="min-w-0 space-y-3 rounded-lg border border-line bg-card p-3">
-    <h3 id="image-section-heading" className="font-semibold">Image check</h3>
+  const Wrap = bare ? 'div' : 'section';
+  const checkButton = <button className={buttonClass(options.length === 0 && !image?.sketch ? 'primary' : undefined)} disabled={working || dirty} onClick={() => void action('check')}>{options.length ? 'Check image again' : 'Check images'}</button>;
+  return <Wrap {...(bare ? { id: 'image-section' } : { id: 'image-section', 'aria-labelledby': 'image-section-heading' })} className={bare ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-lg border border-line bg-card p-3'}>
+    {bare ? null : <h3 id="image-section-heading" className="font-semibold">Image check</h3>}
     {image ? <>
       {image.decision === 'undecided' && !image.reason ? <p className="text-sm text-ink-soft">No image decision yet.</p>
         : <p className="min-w-0 text-sm" data-image-verdict={image.decision}>
@@ -173,8 +182,9 @@ export function ImageSection({ libraryId, canEdit, dirty = false }: { libraryId:
 
       {options.length === 0 && image.sketch ? <><pre aria-label="Image sketch" className="max-w-full overflow-x-auto rounded bg-paper p-3 font-mono text-xs">{image.sketch}</pre>
         <p className="text-sm">{image.approval === 'approved' ? 'Sketch approved' : image.approval === 'stale' ? 'Post changed. Revise the sketch.' : 'Sketch awaiting approval'}</p></> : null}
+      {canEdit && checkHost ? createPortal(checkButton, checkHost) : null}
       {canEdit ? <div className="flex flex-wrap items-center gap-2">
-        <button className={buttonClass(options.length === 0 && !image.sketch ? 'primary' : undefined)} disabled={working || dirty} onClick={() => void action('check')}>{options.length ? 'Check again' : 'Check images'}</button>
+        {checkHost ? null : checkButton}
         {options.length === 0 && image.sketch ? <>
           <button className={buttonClass('primary')} disabled={working || dirty || image.approval !== 'pending'} onClick={() => void action('approve')}>Approve sketch</button>
           <label className="w-full text-sm">Revision note<input value={note} onChange={e => setNote(e.target.value)} maxLength={1000} disabled={working} className="mt-1 min-h-11 w-full rounded border border-line bg-card px-3" /></label>
@@ -191,5 +201,5 @@ export function ImageSection({ libraryId, canEdit, dirty = false }: { libraryId:
     </> : <p className="text-sm">Loading image decision...</p>}
     {dirty ? <p className="text-sm">Save or undo the draft before changing the image.</p> : null}
     <p aria-live="polite" className="text-sm">{busy && !message ? 'Working...' : message}</p>
-  </section>;
+  </Wrap>;
 }

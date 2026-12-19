@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { parseHookAlternatives } from '@/domain/hook-alternatives';
 import { newOperationId, postJson } from '@/lib/client/api';
 import { buttonClass } from '../button-styles';
+import { storeName, type ContentStoreName } from './store-name';
 
 /**
  * Hook Alternatives and the chosen hook, under PESTO in the post editor (CS-056).
@@ -15,8 +16,8 @@ import { buttonClass } from '../button-styles';
 type Outcome = { ok: true; currentHook: string; revision: string; replayed: boolean } | { ok: false; code: string; message?: string };
 type Status = { kind: 'saving' } | { kind: 'saved'; note?: string } | { kind: 'error'; message: string };
 
-export function HookChoice({ libraryId, alternatives, currentHook, revision, canEdit, blockedReason, onSaved, onUse, pendingHook = null, contentStore = 'Sheet' }: {
-  contentStore?: 'Sheet' | 'database';
+export function HookChoice({ libraryId, alternatives, currentHook, revision, canEdit, blockedReason, onSaved, onUse, pendingHook = null, contentStore = 'Content Studio' }: {
+  contentStore?: ContentStoreName;
   libraryId: string;
   alternatives: string;
   currentHook: string;
@@ -52,7 +53,7 @@ export function HookChoice({ libraryId, alternatives, currentHook, revision, can
     }
     setStatus({
       kind: 'error',
-      message: body.code === 'STALE_READ' ? `This post changed in the ${contentStore}. Reload, then try again.`
+      message: body.code === 'STALE_READ' ? `This post changed in ${storeName(contentStore)}. Reload, then try again.`
         : body.code === 'FORBIDDEN' ? 'Not saved: this account cannot edit posts.'
           : body.message || 'Not saved. Nothing was written.',
     });
@@ -60,7 +61,7 @@ export function HookChoice({ libraryId, alternatives, currentHook, revision, can
 
   return (
     <section aria-labelledby={`hooks-${libraryId}`} className="flex flex-col gap-3">
-      <h2 id={`hooks-${libraryId}`} className="text-sm font-semibold">Hook alternatives</h2>
+      <h2 id={`hooks-${libraryId}`} className="text-sm font-semibold">Hook</h2>
       {items.length === 0 ? <p className="text-xs text-ink-soft">No saved alternatives.</p> : (
         <ol className="flex flex-col gap-2">
           {items.map((alt, i) => (
