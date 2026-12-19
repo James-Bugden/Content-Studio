@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ERROR_CODES } from '../../src/domain/errors';
-import { navigate, control, signIn, observe, settled, overflow, axe, keyboard, escapeDialog, designatedState, noWrites, guardedDraft, noDeadEnd, monkey, report, ROUTES, FAULTS } from './sweep-checks';
+import { navigate, control, signIn, observe, settled, overflow, axe, keyboard, escapeDialog, designatedState, noWrites, guardedDraft, noDeadEnd, monkey, report, ROUTES, FAULTS, LEGACY_REDIRECTS } from './sweep-checks';
 
 for (const role of ['owner', 'viewer', 'stranger'] as const) {
   test(`route sweep: ${role}`, async ({ page }, info) => {
@@ -31,6 +31,25 @@ for (const role of ['owner', 'viewer', 'stranger'] as const) {
     } finally { await coverage.finish(); }
   });
 }
+
+test('legacy links redirect to the Posts library without diagnostics', async ({ page }, info) => {
+  await control(page, { kind: 'reset' });
+  await signIn(page, 'owner');
+  const monitor = observe(page);
+  const coverage = report(page, info, 'owner');
+  try {
+    for (const [from, to] of LEGACY_REDIRECTS) {
+      await coverage.check(from, 'legacy redirect', async () => {
+        await navigate(page, from);
+        // The redirect can land client-side after the first document, so wait
+        // for the final address before judging readiness.
+        await expect(page).toHaveURL(new URL(to, page.url()).href);
+        await settled(page);
+        await monitor.assertClean();
+      });
+    }
+  } finally { await coverage.finish(); }
+});
 
 test('sweep inventory matches navigation and injectable fault vocabulary', async ({ page }, info) => {
   const coverage = report(page, info, 'owner');
