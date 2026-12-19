@@ -21,7 +21,9 @@ type Extra = { optionId?: string; sketch?: string; renderBrief?: Record<string, 
  * option approves that sketch and renders the real image in one step (#248).
  * Posts checked before options existed keep the single-sketch controls.
  */
-export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, checkHost = null }: {
+export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, checkHost = null, decisionShown = false }: {
+  /** The Image section already shows the decision and its reason above, so the verdict line is not repeated. */
+  decisionShown?: boolean;
   libraryId: string; canEdit: boolean; dirty?: boolean;
   /** Inside the panel's single Image section: no box or heading of its own. */
   bare?: boolean;
@@ -157,7 +159,7 @@ export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, 
   return <Wrap {...(bare ? { id: 'image-section' } : { id: 'image-section', 'aria-labelledby': 'image-section-heading' })} className={bare ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-lg border border-line bg-card p-3'}>
     {bare ? null : <h3 id="image-section-heading" className="font-semibold">Image check</h3>}
     {image ? <>
-      {image.decision === 'undecided' && !image.reason ? <p className="text-sm text-ink-soft">No image decision yet.</p>
+      {decisionShown ? null : image.decision === 'undecided' && !image.reason ? <p className="text-sm text-ink-soft">No image decision yet.</p>
         : <p className="min-w-0 text-sm" data-image-verdict={image.decision}>
           {image.decision === 'undecided' ? null : <><strong>{image.decision === 'needs_image' ? 'Needs an image' : 'No image needed'}</strong>{' · '}</>}
           <span className="text-ink-soft">{image.reason || 'No reason recorded.'}</span>

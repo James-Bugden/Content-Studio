@@ -66,6 +66,6 @@ export function BacklogPostPanel({ libraryId, nextId, position, onSaved, onSaveF
       <p className="text-sm text-ink-soft">{position ? <span className="tabular-nums">{position} · </span> : null}{load.model.source} · {load.model.targetPlatform} · Review: {load.model.reviewStatus}</p>
     </header>
     <EditorWorkspace model={load.model} canEdit={load.canEdit} ns={load.ns} focusMode reviewActions inlineImage onSaved={onSaved} onSaveFailed={onSaveFailed} onReviewed={onSaved}
-      imageSection={({ checkHost }) => <ImageSection bare libraryId={libraryId} canEdit={load.canEdit} dirty={dirty} checkHost={checkHost} />} />
+      imageSection={({ checkHost, decisionShown }) => <ImageSection bare libraryId={libraryId} canEdit={load.canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />} />
   </div>;
 }

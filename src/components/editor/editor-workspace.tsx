@@ -45,7 +45,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
   inlineImage?: boolean;
   controlRef?: React.Ref<WorkspaceControl>;
   /** The image check and sketch options; its check button is placed under More checks. */
-  imageSection?: (slot: { checkHost: HTMLElement | null }) => React.ReactNode;
+  imageSection?: (slot: { checkHost: HTMLElement | null; decisionShown: boolean }) => React.ReactNode;
   model: EditorModel; canEdit: boolean; ns: string; focusMode?: boolean;
   /** Show Approve / Request changes under the editor (CS-049). Owners only. */
   reviewActions?: boolean;
@@ -210,9 +210,9 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
         <section id="panel-image" aria-labelledby="panel-image-heading" className="min-w-0 space-y-3 rounded-lg border border-line bg-card p-3">
           <h3 id="panel-image-heading" className="font-semibold">Image</h3>
           {model.visualItem ? <PanelImage key={model.visualItem.revision} bare initial={model.visualItem} imageBrief={model.imageBrief} canEdit={canEdit} copyDirty={snapshot.dirty} onChanged={() => { void reload(!onReviewed); onReviewed?.('Image saved.'); }} /> : null}
-          {imageSection?.({ checkHost })}
+          {imageSection?.({ checkHost, decisionShown: Boolean(model.visualItem) })}
         </section>
-      ) : imageSection?.({ checkHost })}
+      ) : imageSection?.({ checkHost, decisionShown: false })}
       <div id={`qa-${model.libraryId}`} ref={aiRef} className="space-y-4">
       {canEdit ? <ReviewChecks model={model} revision={snapshot.sheetRevision} disabled={snapshot.dirty} onSaved={() => { void reload(!onReviewed); onReviewed?.('QA decision saved.'); }} /> : null}
       <HookChoice

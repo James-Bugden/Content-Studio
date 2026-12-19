@@ -104,8 +104,13 @@ test('UX-PANEL-3: a stale version still stops the approval with the conflict sta
   const panel = dialog(page);
   const box = panel.getByLabel(/Post copy/);
   await expect(panel.getByRole('button', { name: 'Approve and queue' })).toBeVisible();
-  // Someone else changes the post after this panel loaded.
-  await control(page.request, { kind: 'sheet_edit', libraryId: REVIEW_POST, header: 'Current Hook', value: 'Changed by someone else' });
+  // Someone else changes the post after this panel loaded: a normal guarded hook write moves the row revision.
+  const before = (await (await page.request.get(`/api/library/${REVIEW_POST}/editor`)).json()) as { model: { sheet: { revision: string } } };
+  const other = await page.request.post(`/api/library/${REVIEW_POST}/fields`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { libraryId: REVIEW_POST, operationId: 'op_e2e_other_editor_01', expectedRevision: before.model.sheet.revision, patch: { currentHook: 'Changed by someone else' } },
+  });
+  expect(other.status()).toBe(200);
   await box.fill(`${await box.inputValue()} (edited)`);
   await panel.getByRole('button', { name: 'Approve and queue' }).click();
   await expect(page.getByRole('dialog', { name: /changed after you opened it/ })).toBeVisible();
@@ -120,7 +125,7 @@ test('UX-PANEL-4: shortcuts work straight after Save and straight after Approve'
   const box = panel.getByLabel(/Post copy/);
   await box.fill(`${await box.inputValue()} saved`);
   await panel.getByRole('button', { name: 'Save draft' }).click();
-  await expect(panel.getByText(/Saved to the master Markdown/).first()).toBeVisible();
+  await expect(panel.getByText(/Saved to the master Markdown|Saved in the database/).first()).toBeVisible();
   // Focus stayed inside the panel, so a single key still works without a click.
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true);
   await page.keyboard.press('j');
@@ -199,7 +204,7 @@ test('item 4: AI results stay after an edit and say they are out of date', async
   await expect(panel.locator('[data-ai-out-of-date]')).toHaveText('Out of date. Check again.');
   await expect(panel.locator('[data-qa-chips]')).toBeVisible();
   await panel.getByRole('button', { name: 'Save draft' }).click();
-  await expect(panel.getByText(/Saved to the master Markdown/).first()).toBeVisible();
+  await expect(panel.getByText(/Saved to the master Markdown|Saved in the database/).first()).toBeVisible();
   // Saving does not wipe them either.
   await expect(panel.locator('[data-qa-chips]')).toBeVisible();
   await expect(panel.locator('[data-ai-out-of-date]')).toBeVisible();

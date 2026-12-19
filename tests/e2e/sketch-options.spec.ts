@@ -33,7 +33,7 @@ for (const viewport of [{ name: 'phone', width: 375, height: 812 }, { name: 'des
     const list = panel.getByRole('list', { name: 'Sketch options' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveCount(3);
-    await expect(panel.locator('#image-section').getByText('Needs an image', { exact: true })).toBeVisible();
+    await expect(panel.locator('#panel-image').getByText('Needs an image', { exact: true })).toBeVisible();
     await list.scrollIntoViewIfNeeded();
     expect((await new AxeBuilder({ page }).include('#image-section').analyze()).violations).toEqual([]);
 
