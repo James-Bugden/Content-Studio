@@ -1,6 +1,6 @@
 import type { LibraryRecord } from './records';
 import { PLATFORMS, type Platform } from './enums';
-import { readableTitle } from './display';
+import { REVIEW_STATUS_LABEL, readableTitle } from './display';
 
 /** Only inventory fields cross the list boundary. Full copy is read by the editor. */
 export type BacklogListRow = Pick<LibraryRecord, 'row' | 'revision'> & {
@@ -34,12 +34,12 @@ export const LIBRARY_BACKLOG_PAGE_SIZE = 40;
 
 export function libraryBacklogStatus(record: Pick<BacklogListRow, 'value'>): string {
   const { state, reviewStatus, queueForSchedule } = record.value;
-  if (reviewStatus.ok && reviewStatus.value === 'Skipped') return 'Rejected';
-  if (reviewStatus.ok && reviewStatus.value === 'Changes Requested') return 'Needs changes';
+  if (reviewStatus.ok && reviewStatus.value === 'Skipped') return REVIEW_STATUS_LABEL.Skipped;
+  if (reviewStatus.ok && reviewStatus.value === 'Changes Requested') return REVIEW_STATUS_LABEL['Changes Requested'];
   if (reviewStatus.ok && reviewStatus.value === 'Approved') return queueForSchedule ? 'Schedule requested' : 'Approved';
   if (state.trim() === 'Editing') return 'Drafting';
   if (state.trim() && state.trim() !== 'Idea') return state.trim();
-  return record.value.draftContent.trim() ? 'Drafting' : 'Needs review';
+  return record.value.draftContent.trim() ? 'Drafting' : REVIEW_STATUS_LABEL.Pending;
 }
 
 type StatusOf = (record: Row) => string | undefined;

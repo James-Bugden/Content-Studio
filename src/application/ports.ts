@@ -37,6 +37,7 @@ export type LibraryPostsCreate = {
   contentHash: string;
   rows: { id: string; cells: LibraryPatch }[];
 };
+export type SlotCreateRequest = { operationId: string; actor: Actor; from: string; to: string; rows: import('@/domain/slot-pattern').NewSlotRow[] };
 
 export interface ContentRepository {
   /** CS-103: all rows or none, one idempotency key. Absent on the legacy Sheet repositories. */
@@ -64,6 +65,8 @@ export interface ContentRepository {
   updateQueue(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>): Promise<MutationResult<LibraryRecord>>;
   /** Appends one idea to the existing Content Queue schema. Never adds or renames a Sheet column. */
   createQueueIdea(m: QueueIdeaCreate): Promise<MutationResult<LibraryRecord>>;
+  /** CS-102. Creates empty future slots in one transaction. Database store only. */
+  createScheduleSlots?(m: SlotCreateRequest): Promise<MutationResult<{ created: number; from: string; to: string }>>;
   /** Reads the derived Ready Queue tab. Never written. */
   listReadyQueue(): Promise<LibraryRecord[]>;
   listSchedule(): Promise<ScheduleRecord[]>;

@@ -55,7 +55,7 @@ export function LibraryBacklogExplorer({ initial, filters, canEdit = false, pest
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [compact, setCompact] = useState(true);
-  const [showHooks, setShowHooks] = useState(true);
+  const [showHooks, setShowHooks] = useState(false);
   const params = useSearchParams();
   const pageHref = (target: number) => {
     const next = new URLSearchParams(params.toString());
@@ -251,13 +251,13 @@ export function LibraryBacklogExplorer({ initial, filters, canEdit = false, pest
   };
   return <section aria-label="Browse Content Library" className="space-y-3">
     <div className="flex flex-wrap items-center gap-3">
-      <label htmlFor="library-search" className="text-sm font-medium">Find a post</label>
+      <label htmlFor="library-search" className="text-sm font-medium max-md:sr-only">Find a post</label>
       <input ref={searchInput} id="library-search" type="search" aria-keyshortcuts="/" value={search} maxLength={120} readOnly={!hydrated}
         onChange={(event) => { setSearch(event.target.value); setSearchPage(1); setResult(null); setPending(Boolean(event.target.value.trim())); setError(false); }}
         placeholder="Search title, hook, content or source" className="min-h-11 min-w-64 flex-1 rounded-md border border-line bg-card px-3 text-sm" />
     </div>
     <div className="flex flex-wrap items-center gap-4 text-sm">
-      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} /> Compact rows</label>
+      <label className="inline-flex min-h-11 items-center gap-2 max-md:hidden"><input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} /> Compact rows</label>
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={showHooks} onChange={(e) => setShowHooks(e.target.checked)} /> Show hook columns</label>
     </div>
     <p className="text-sm text-ink-soft" aria-live="polite">

@@ -6,6 +6,7 @@ import type { Board, PostSummary, SlotSummary, Task } from '@/domain/board';
 import type { LibraryRecord, ScheduleRecord, WorkflowSettings } from '@/domain/records';
 import { addDays, hasScheduleActivity, isActiveScheduleSlot, isPastSlot, parseContentId, slotAvailability, slotOrder, weekStart } from '@/domain/schedule';
 import { scheduledPillar } from '@/domain/settings';
+import { planDefault } from '@/domain/slot-pattern';
 import { adaptationState } from '@/domain/zh-state';
 import type { ContentRepository } from './ports';
 import { lineageLibraryId, scheduledFacts } from './lineage';
@@ -91,6 +92,7 @@ export async function loadBoard(repo: ContentRepository, opts: { from?: string; 
       problems: [...posts.map((p) => p.step), ...upcoming.map((s) => s.step)].filter((s) => s.urgency === 'now').length,
     },
   };
+  if (schedule && repo.createScheduleSlots) board.slotPlan = planDefault(schedule.map((r) => r.value.contentId), { today: day, now });
   rememberNavigationCount(repo, 'nextUp', schedule === null ? null : nextUpCount(board));
   return board;
 }

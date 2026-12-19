@@ -243,7 +243,7 @@ describe('failures', () => {
     api.refine.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await start();
     await userEvent.click(await within(panelFor('Direct answer')).findByRole('button', { name: 'Add: A private cover letter story.' }));
-    const other = within(panelFor('Practical next step')).getAllByRole('button', { name: /^Add:/ })[0]!;
+    const other = within(panelFor('Your reply')).getAllByRole('button', { name: /^Add:/ })[0]!;
     expect((other as HTMLButtonElement).disabled).toBe(true);
     finish({ proposed_text: 'Done.', base_editor_version: 0, english_meaning: null });
     await screen.findByText('Done.');

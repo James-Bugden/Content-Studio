@@ -3,6 +3,7 @@ import { getServices } from '@/application/container';
 import { loadBoard } from '@/application/board';
 import { today as taipeiTodayForServer } from '@/application/schedule';
 import { ErrorState, PageHeader, StateView } from '@/components';
+import { AddSlots } from '@/components/calendar/add-slots';
 import { CalendarNav } from '@/components/calendar/calendar-nav';
 import { DayList } from '@/components/calendar/day-list';
 import { MonthGrid } from '@/components/calendar/month-grid';
@@ -35,7 +36,7 @@ export const dynamic = 'force-dynamic';
  * Cards open the slot panel (`?slot=<Content ID>`).
  */
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireActor('viewer');
+  const actor = await requireActor('viewer');
   const sp = await searchParams;
   const view = parseView(sp.view);
   const day = taipeiTodayForServer();
@@ -76,6 +77,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Calendar" description="Taipei time" />
+      {actor.role === 'owner' && board.slotPlan ? <div className="mb-4"><AddSlots plan={board.slotPlan} /></div> : null}
       <NeedsStrip
         heading={isThisWeek ? 'Needs you this week' : `Needs you in the week of ${formatDayLong(stripWeek)}`}
         emptyText={isThisWeek ? 'Nothing needs you this week.' : 'Nothing needs you that week.'}

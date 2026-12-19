@@ -31,7 +31,7 @@ describe('backlog pills (UX redesign)', () => {
   it('reads review state, including a stale approval', () => {
     expect(backlogPills(facts([], { reviewStatus: 'Approved' })).review.label).toBe('Approved');
     expect(backlogPills(facts(['APPROVAL_STALE'], { reviewStatus: 'Approved' })).review).toEqual({ label: 'Stale', tone: 'problem' });
-    expect(backlogPills(facts([], { reviewStatus: 'Changes Requested' })).review.label).toBe('Changes');
+    expect(backlogPills(facts([], { reviewStatus: 'Changes Requested' })).review.label).toBe('Changes requested');
     expect(backlogPills(facts([], { reviewStatus: null })).review.tone).toBe('problem');
   });
 

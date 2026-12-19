@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { BacklogListRow } from '@/domain/library-backlog';
-import { readableTitle } from '@/domain/display';
+import { REVIEW_STATUS_LABEL, readableTitle } from '@/domain/display';
 import { groupBacklogRows, libraryBacklogStatus, type BacklogDirection, type BacklogGroup, type BacklogReadiness, type BacklogSort } from '@/domain/library-backlog';
 import { parseHookAlternatives } from '@/domain/hook-alternatives';
 import { OpenPanelLink } from '../panel/open-panel-link';
@@ -16,7 +16,7 @@ function statusTone(status: BacklogReadiness): string {
 }
 
 function fallbackStatus(status: string): BacklogReadiness {
-  return { label: status, reason: `Review stage: ${status}.`, tone: status === 'Rejected' || status === 'Needs changes' ? 'blocked' : status === 'Approved' ? 'good' : 'attention' };
+  return { label: status, reason: `Review stage: ${status}.`, tone: status === REVIEW_STATUS_LABEL.Skipped || status === REVIEW_STATUS_LABEL['Changes Requested'] ? 'blocked' : status === 'Approved' ? 'good' : 'attention' };
 }
 
 function ReadinessExplanation({ status }: { status: BacklogReadiness }) {
@@ -159,9 +159,9 @@ export function LibraryBacklogTable({ rows, statuses = {}, compact = true, showH
               <div className="text-sm"><PostContent text={item.draftContent} libraryId={item.libraryId} readOnly={readOnly} /></div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft"><span>{item.targetPlatform.ok ? item.targetPlatform.value : '—'}</span>
                 {canEdit && !readOnly && record.revision ? <LibraryPestoField libraryId={item.libraryId} value={item.pesto} revision={record.revision} canEdit suggestions={pestoOptions} /> : <PillarTag value={item.pesto} />}
-                <span>Hook template: {item.hookTemplate || '—'}</span></div>
+                {showHooks ? <span>Hook template: {item.hookTemplate || '—'}</span> : null}
+                {readOnly ? <button disabled aria-label={`Edit ${title}`} className="ml-auto min-h-11 text-ink-soft">Edit post</button> : <OpenPanelLink target={{ post: item.libraryId }} label={`Edit ${title}`} className="ml-auto inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Edit post</OpenPanelLink>}</div>
               {showHooks && item.hookAlternatives ? <details className="text-xs"><summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-ink-soft">Hook alternatives ({parseHookAlternatives(item.hookAlternatives).length})</summary><div className="pt-1 text-sm"><HookAlternativesList raw={item.hookAlternatives} /></div></details> : null}
-              {readOnly ? <button disabled aria-label={`Edit ${title}`} className="min-h-11 text-ink-soft">Edit post</button> : <OpenPanelLink target={{ post: item.libraryId }} label={`Edit ${title}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Edit post</OpenPanelLink>}
             </li>;
           })}
         </Fragment>)}

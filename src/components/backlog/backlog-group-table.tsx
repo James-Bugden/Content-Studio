@@ -192,13 +192,6 @@ export function BacklogGroupTable({
     );
   }
 
-  function approvedCell(id: string) {
-    const decided = rows[id]!.decided;
-    if (decided === 'Approved') return <span className="font-semibold text-green">✓ Approved</span>;
-    if (decided === 'Skipped') return <span className="text-ink-soft">Skipped</span>;
-    return <span className="text-ink-soft">Not yet</span>;
-  }
-
   const cell = 'border-l border-line px-2 py-1 first:border-l-0';
 
   return (
@@ -211,9 +204,6 @@ export function BacklogGroupTable({
               <th scope="col" className={`${cell} w-10 text-right font-medium tabular-nums`}>
                 #
               </th>
-              <th scope="col" className={`${cell} w-36 font-medium whitespace-nowrap`}>
-                Library ID
-              </th>
               <th scope="col" className={`${cell} w-28 font-medium whitespace-nowrap`}>
                 Platform
               </th>
@@ -225,9 +215,6 @@ export function BacklogGroupTable({
               </th>
               <th scope="col" className={`${cell} font-medium`}>
                 Hook
-              </th>
-              <th scope="col" className={`${cell} w-28 font-medium whitespace-nowrap`}>
-                Approved
               </th>
               <th scope="col" className={`${cell} w-56 font-medium whitespace-nowrap`}>
                 Next action
@@ -243,7 +230,6 @@ export function BacklogGroupTable({
                 className="cursor-pointer border-b border-line align-top last:border-b-0 even:bg-paper/60"
               >
                 <td className={`${cell} text-right text-xs text-ink-soft tabular-nums`}>{index + 1}</td>
-                <td className={`${cell} font-mono text-xs text-ink-soft whitespace-nowrap`}>{item.libraryId}</td>
                 <td className={`${cell} text-xs`}>
                   <PlatformSelectCell value={rows[item.libraryId]!.platform} canEdit={canEdit} libraryId={item.libraryId} onSave={(next) => savePlatform(item.libraryId, next)} />
                 </td>
@@ -284,7 +270,6 @@ export function BacklogGroupTable({
                   />
                   {item.preview ? <p className="line-clamp-2 whitespace-normal break-words py-1 text-xs leading-relaxed text-ink-soft">{item.preview}</p> : null}
                 </td>
-                <td className={`${cell} text-xs whitespace-nowrap`}>{approvedCell(item.libraryId)}</td>
                 <td className={`${cell} w-56`}>{nextAction(item.libraryId)}</td>
               </tr>
             ))}
@@ -298,7 +283,6 @@ export function BacklogGroupTable({
           <li key={item.libraryId} data-library-id={item.libraryId} onClick={(e) => onRowClick(e, item.libraryId)} className="flex cursor-pointer flex-col gap-1.5 px-3 py-2 even:bg-paper/60">
             <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-ink-soft">
               <span className="tabular-nums">{index + 1}</span>
-              <span className="font-mono">{item.libraryId}</span>
             </p>
             <div className="flex flex-wrap gap-2">
               <div className="w-28">
@@ -337,7 +321,6 @@ export function BacklogGroupTable({
               maxLength={500}
               onSave={(next) => saveHook(item.libraryId, next)}
             />
-            <p className="text-xs">{approvedCell(item.libraryId)}</p>
             {item.preview ? <p className="line-clamp-2 whitespace-normal break-words text-sm leading-relaxed text-ink-soft">{item.preview}</p> : null}
             <div>{nextAction(item.libraryId, 'md')}</div>
           </li>

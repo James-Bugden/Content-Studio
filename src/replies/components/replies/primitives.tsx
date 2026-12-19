@@ -69,9 +69,9 @@ export function Button({
   );
 }
 
-export function SectionHeading({ children, id }: { children: ReactNode; id?: string }) {
+export function SectionHeading({ children, id, focusable = false }: { children: ReactNode; id?: string; focusable?: boolean }) {
   return (
-    <h2 id={id} className="mb-2 text-[0.9375rem] font-semibold text-ink">
+    <h2 id={id} tabIndex={focusable ? -1 : undefined} className="mb-2 text-[0.9375rem] font-semibold text-ink focus:outline-none">
       {children}
     </h2>
   );

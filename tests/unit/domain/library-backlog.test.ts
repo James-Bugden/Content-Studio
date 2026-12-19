@@ -44,7 +44,7 @@ describe('Content Library backlog', () => {
   it('does not call a Library row ready for Typefully just because it is approved', async () => {
     const first = (await records())[0]!;
     expect(libraryBacklogStatus({ ...first, value: { ...first.value, reviewStatus: { ok: true, value: 'Approved' }, queueForSchedule: true } })).toBe('Schedule requested');
-    expect(libraryBacklogStatus({ ...first, value: { ...first.value, reviewStatus: { ok: true, value: 'Skipped' } } })).toBe('Rejected');
+    expect(libraryBacklogStatus({ ...first, value: { ...first.value, reviewStatus: { ok: true, value: 'Skipped' } } })).toBe('Skipped');
   });
 
   it('searches current copy without a URL, filters computed status and sorts stably', async () => {

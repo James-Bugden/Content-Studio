@@ -155,7 +155,7 @@ describe('under each idea', () => {
     based_on_reply_ids: [],
   });
 
-  it('renders the panel inside each idea card, and nothing when suggestions are off', () => {
+  it('renders the panel once, under the suggested idea (CS-097), and nothing when suggestions are off', () => {
     const ideas = [idea('a', 'Direct answer'), idea('b', 'Practical next step'), idea('c', 'Recruiter perspective')];
     const state = { status: 'ready' as const, ideas, suggestedIndex: 0, warnings: [] };
     const { rerender } = render(
@@ -168,8 +168,9 @@ describe('under each idea', () => {
         onRetry={vi.fn()}
       />,
     );
+    expect(screen.getAllByText(/panel for/)).toHaveLength(1);
     expect(screen.getByText('panel for Direct answer')).toBeTruthy();
-    expect(screen.getByText('panel for Recruiter perspective')).toBeTruthy();
+    expect(screen.queryByText('panel for Recruiter perspective')).toBeNull();
 
     rerender(<IdeasSection state={state} platform="linkedin" resources={[]} onUse={vi.fn()} onRetry={vi.fn()} />);
     expect(screen.queryByText(/panel for/)).toBeNull();

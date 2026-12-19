@@ -19,7 +19,7 @@ export const CORE = [SMOKE, 'shell.spec.ts', 'auth.spec.ts', 'home.spec.ts'];
 
 // These only run with a store setting; the default projects ignore them.
 export const DB_READ_ONLY = ['content-read-cutover.spec.ts'];
-export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts', 'add-posts.spec.ts'];
+export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts', 'future-slots.spec.ts', 'add-posts.spec.ts'];
 // Run in the default projects and again against the database store (as nightly does).
 export const BOTH_STORES = ['markdown-authority.spec.ts', 'image-pipeline.spec.ts'];
 // Need their own servers or projects. Nightly only; the gate cannot run them.
@@ -45,6 +45,7 @@ export const RULES = [
   { re: /^src\/application\/(backlog|bank-images)/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
   { re: /^src\/domain\/backlog/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
   { re: /^src\/app\/api\/backlog\//, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
+  { re: /^src\/(domain\/slot-pattern|application\/slots|app\/api\/schedule\/slots|components\/calendar\/add-slots)/, specs: ['future-slots.spec.ts', 'calendar.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/(components\/calendar|domain\/calendar)/, specs: ['calendar.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/components\/home\//, specs: ['home.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/app\/\(studio\)\/page\.tsx$/, specs: ['home.spec.ts', 'home-calendar-polish.spec.ts'] },
@@ -54,17 +55,17 @@ export const RULES = [
   { re: /^src\/(integrations\/ai\/|application\/ai-prompt|components\/adapt\/)/, specs: ['ai.spec.ts', 'ai-usage.spec.ts'] },
   { re: /^src\/(application\/(ai-usage|reply-ai-usage)|components\/(account-ai-usage|ai-usage)|app\/\(studio\)\/ai-usage|app\/api\/ai-usage|domain\/ai-usage)/, specs: ['ai-usage.spec.ts', 'ai.spec.ts'] },
   { re: /^src\/(components\/add-posts\/|application\/add-posts|domain\/add-posts|app\/\(studio\)\/add\/|app\/api\/add-posts\/)/, specs: ['add-posts.spec.ts', 'review.spec.ts'] },
-  { re: /^src\/(components\/review\/|application\/review|app\/\(studio\)\/review|app\/api\/review)/, specs: ['review.spec.ts'] },
+  { re: /^src\/(components\/review\/|application\/review|app\/\(studio\)\/review|app\/api\/review)/, specs: ['review.spec.ts', 'lists-nav.spec.ts'] },
   { re: /^src\/(components\/schedule\/|application\/(schedule|ready)|app\/\(studio\)\/(schedule|ready)|app\/api\/schedule)/, specs: ['schedule.spec.ts', 'ux-polish.spec.ts'] },
   { re: /^src\/(components\/(published|typefully)\/|application\/typefully|integrations\/typefully|lib\/typefully-route|app\/api\/typefully|app\/\(studio\)\/published)/, specs: ['typefully.spec.ts', 'database-writes.spec.ts'] },
-  { re: /^src\/(components\/reconcile\/|application\/reconcile|app\/\(studio\)\/reconcile)/, specs: ['database-writes.spec.ts', 'database-switch.spec.ts', 'content-parity-sheet.spec.ts'] },
+  { re: /^src\/(components\/reconcile\/|application\/reconcile|app\/\(studio\)\/reconcile)/, specs: ['database-writes.spec.ts', 'database-switch.spec.ts', 'content-parity-sheet.spec.ts', 'lists-nav.spec.ts'] },
   { re: /^src\/(components\/visuals\/|application\/(visuals|image-need|image-options|image-pipeline|assets)|app\/\(studio\)\/visuals|app\/api\/images|integrations\/image-renderer)|^(image-renderer|api)\//, specs: ['visuals.spec.ts', 'sketch-options.spec.ts', 'image-pipeline.spec.ts'] },
   { re: /^src\/components\/(image-transfer|panel\/image-section)/, specs: ['image-transfer.spec.ts', 'image-pipeline.spec.ts'] },
   { re: /^src\/components\/panel\//, specs: ['panel.spec.ts', 'panel-polish.spec.ts', 'sketch-options.spec.ts'] },
   { re: /^src\/(application\/panel|app\/api\/panel)/, specs: ['panel.spec.ts', 'panel-polish.spec.ts'] },
   { re: /^src\/(app\/\(studio\)\/replies|app\/api\/replies|replies)\//, specs: REPLIES },
   { re: /^src\/(lib\/auth\/|components\/auth\/|app\/login\/|app\/actions\/auth|app\/api\/(auth|me|test-auth)\/|proxy\.ts$)/, specs: ['auth.spec.ts', 'shell.spec.ts'] },
-  { re: /^src\/(components\/(app-shell|shell-|nav-|navigation-counts|page-header|state-view|status|capability-banner|route-loading|toaster|modal-dialog|shortcuts-help|keyboard|filter-bar|list-meta|inline-result|conflict-dialog|leave-confirm|recovery-panel|guarded-link|source-link|pillar-tag|platform-logos|button-styles|dirty-store|use-dirty-guard|index)|application\/(navigation-counts|queue-summary|capabilities)|app\/api\/navigation-counts|app\/api\/health|app\/\(studio\)\/(layout|error|loading)\.tsx$)/, specs: ['shell.spec.ts', 'shell-foundation.spec.ts', 'navigation-counts.spec.ts', 'states.spec.ts', 'quick-wins.spec.ts'] },
+  { re: /^src\/(components\/(app-shell|shell-|nav-|navigation-counts|page-header|state-view|status|capability-banner|route-loading|toaster|modal-dialog|shortcuts-help|keyboard|filter-bar|list-meta|inline-result|conflict-dialog|leave-confirm|recovery-panel|guarded-link|source-link|pillar-tag|platform-logos|button-styles|dirty-store|use-dirty-guard|index)|application\/(navigation-counts|queue-summary|capabilities)|app\/api\/navigation-counts|app\/api\/health|app\/\(studio\)\/(layout|error|loading)\.tsx$)/, specs: ['shell.spec.ts', 'shell-foundation.spec.ts', 'navigation-counts.spec.ts', 'states.spec.ts', 'quick-wins.spec.ts', 'lists-nav.spec.ts'] },
   { re: /^src\/app\/(globals\.css|fonts\.ts|layout\.tsx|fonts\/)/, specs: [...CORE, 'fonts.spec.ts', 'a11y.spec.ts', 'zz-screens.spec.ts'] },
   // Content store, Drive/Sheet/Supabase adapters and import/export: both store modes.
   { re: /^src\/(application\/(content-|cutover|live-content|database-only|markdown-|sheet-|backup|bank|board|cutover)|integrations\/(google|supabase)\/|lib\/(content-maintenance|sheet-mirror-operation|weekly-backup)|app\/api\/(library|markdown-import|ops|board))/, specs: CONTENT_STORE_SPECS },

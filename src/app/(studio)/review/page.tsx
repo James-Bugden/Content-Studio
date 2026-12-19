@@ -10,6 +10,7 @@ import { BacklogTable } from '@/components/review/backlog-table';
 import { ReviewCard } from '@/components/review/review-card';
 import { BACKLOG_TABS, TAB_LABEL } from '@/domain/backlog';
 import { DUPLICATE_QA, PLATFORMS, REVIEW_STATUSES } from '@/domain/enums';
+import { REVIEW_STATUS_LABEL } from '@/domain/display';
 import { isAppError } from '@/domain/errors';
 import type { QueueSummaryRow } from '@/domain/records';
 import { requireActor } from '@/lib/auth';
@@ -68,7 +69,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   const filterDefs: FilterDef[] = [
     { key: 'target', label: 'Target platform', control: 'chips', options: PLATFORMS.map((p) => ({ value: p, label: p })) },
-    { key: 'review', label: 'Review status', control: 'chips', options: REVIEW_STATUSES.map((s) => ({ value: s, label: s === 'Pending' ? 'Not reviewed' : s })) },
+    { key: 'review', label: 'Review status', control: 'chips', options: REVIEW_STATUSES.map((s) => ({ value: s, label: REVIEW_STATUS_LABEL[s] })) },
     { key: 'src', label: 'Source', options: queue.sources.map((s) => ({ value: s.key, label: s.label })) },
     { key: 'from', label: 'Source platform', options: PLATFORMS.map((p) => ({ value: p, label: p })) },
     { key: 'duplicate', label: 'Duplicate QA', options: DUPLICATE_QA.map((s) => ({ value: s, label: QA_LABEL[s] ?? s })) },
@@ -92,7 +93,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader
         title="Posts"
-        description="Every post and where it is. Open a post to do its next step; nothing is approved in bulk."
+        description={<span className="max-md:hidden">Every post and where it is. Open a post to do its next step; nothing is approved in bulk.</span>}
         actions={
           <nav aria-label="Layout" className="inline-flex rounded-md border border-line bg-card p-0.5">
             {(['table', 'cards'] as const).map((l) => (
@@ -112,37 +113,10 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         {added > 0 ? <AddedNotice count={added} held={held} /> : null}
         <StatusBanner kind="capability"><CapabilityBanner capabilities={capabilities()} /></StatusBanner>
 
-        {summary && summary.length > 0 ? (
-          <details className="group rounded-lg border border-line bg-card px-4">
-            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-1 py-2 text-sm marker:hidden [&::-webkit-details-marker]:hidden">
-              <span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">
-                ▸
-              </span>
-              <span className="font-semibold">Sources</span>
-              <span className="text-ink-soft">
-                ({summary.length} {summary.length === 1 ? 'source' : 'sources'}, from Content Queue Summary)
-              </span>
-            </summary>
-            <ul className="grid gap-2 pb-3 sm:grid-cols-2">
-              {summary.map((s) => (
-                <li key={s.source} className="min-w-0 text-sm">
-                  <span className="font-medium">{s.source}</span>
-                  <span className="text-ink-soft">
-                    {' '}
-                    {Object.entries(s.counts)
-                      .map(([k, v]) => `${k} ${v === null ? 'n/a' : v}`)
-                      .join(' · ')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
-
         <nav aria-label="Post tabs">
-          <ul className="flex flex-wrap gap-1.5 border-b border-line pb-2">
+          <ul className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-line pb-2">
             {BACKLOG_TABS.map((l) => (
-              <li key={l}>
+              <li key={l} className="shrink-0">
                 <GuardedLink
                   href={hrefWith({ lane: l === 'all' ? null : l, page: null })}
                   aria-current={l === lane ? 'page' : undefined}
@@ -166,7 +140,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           ) : null}
         </nav>
 
-        <FilterBar announcement={resultCount} clearKeys={['lane']} hideClear={queue.total === 0 && queue.totalUnfiltered > 0} variant="toolbar" disclosureKeys={['src', 'from', 'duplicate', 'queue']} filters={filterDefs} />
+        <FilterBar announcement={resultCount} clearKeys={['lane']} hideClear={queue.total === 0 && queue.totalUnfiltered > 0} variant="toolbar" collapseAll filters={filterDefs} />
 
         {queue.scheduleUnavailable ? (
           <StateView
@@ -225,6 +199,32 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
             ) : null}
           </>
         )}
+        {summary && summary.length > 0 ? (
+          <details className="group rounded-lg border border-line bg-card px-4">
+            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-1 py-2 text-sm marker:hidden [&::-webkit-details-marker]:hidden">
+              <span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">
+                ▸
+              </span>
+              <span className="font-semibold">Sources</span>
+              <span className="text-ink-soft">
+                ({summary.length} {summary.length === 1 ? 'source' : 'sources'}, from Content Queue Summary)
+              </span>
+            </summary>
+            <ul className="grid gap-2 pb-3 sm:grid-cols-2">
+              {summary.map((s) => (
+                <li key={s.source} className="min-w-0 text-sm">
+                  <span className="font-medium">{s.source}</span>
+                  <span className="text-ink-soft">
+                    {' '}
+                    {Object.entries(s.counts)
+                      .map(([k, v]) => `${k} ${v === null ? 'n/a' : v}`)
+                      .join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </div>
     </>
   );

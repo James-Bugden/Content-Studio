@@ -68,8 +68,8 @@ test.describe('sources under ideas and the editor', () => {
 
     const panels = page.getByRole('group', { name: /^Used in this reply:/ });
     await expect(panels.first()).toBeVisible();
-    // One under each idea, and one under the editor.
-    await expect(panels).toHaveCount(4);
+    // CS-097: one under the suggested idea, and one under the editor.
+    await expect(panels).toHaveCount(2);
 
     const first = page.getByRole('group', { name: 'Used in this reply: Direct answer' });
     await expect(first.getByText('More suggestions')).toBeVisible();

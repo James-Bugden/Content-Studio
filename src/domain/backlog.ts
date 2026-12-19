@@ -1,4 +1,4 @@
-import { shortWhen } from './display';
+import { REVIEW_STATUS_LABEL, shortWhen } from './display';
 import type { GateCode, GateResult, ZhAdaptationState } from './gates';
 import type { NextStep, Thumb } from './next-steps';
 
@@ -82,9 +82,9 @@ export function backlogPills(f: BacklogFacts): BacklogPills {
     : f.reviewStatus === 'Approved'
       ? { label: 'Approved', tone: 'done' }
       : f.reviewStatus === 'Pending'
-        ? { label: 'Not reviewed', tone: 'todo' }
+        ? { label: REVIEW_STATUS_LABEL.Pending, tone: 'todo' }
         : f.reviewStatus === 'Changes Requested'
-          ? { label: 'Changes', tone: 'todo' }
+          ? { label: REVIEW_STATUS_LABEL['Changes Requested'], tone: 'todo' }
           : f.reviewStatus === 'Skipped'
             ? { label: 'Skipped', tone: 'none' }
             : { label: 'Unreadable', tone: 'problem' };

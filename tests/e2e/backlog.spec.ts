@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { openFilters } from './support/filters';
 
 /**
  * Backlog (Content Queue idea-stage rows), spreadsheet-style. Grouped by
@@ -15,7 +16,8 @@ async function signInAs(request: APIRequestContext, as: 'owner' | 'viewer') {
 }
 
 function group(page: Page, source: string): Locator {
-  return page.locator('details').filter({ hasText: source });
+  // CS-097: the Filters disclosure also lists source names; idea groups are the ones with an idea count.
+  return page.locator('details').filter({ hasText: source }).filter({ hasText: /\(\d+ ideas?\)/ });
 }
 
 async function openGroup(page: Page, source: string): Promise<Locator> {
@@ -37,6 +39,8 @@ test.beforeEach(async ({ page }) => {
 test('the Backlog nav link is visible and opens the Backlog page', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Primary' });
+  // CS-097: on phones Backlog sits under More.
+  if ((page.viewportSize()?.width ?? 1280) <= 800) await nav.getByText('More', { exact: true }).click();
   const link = nav.getByRole('link', { name: 'Backlog' });
   await expect(link).toBeVisible();
   await link.click();
@@ -57,6 +61,8 @@ test('Content Library is the primary backlog with source, hooks, draft and safe 
   const table = page.getByRole('region', { name: 'Content Library posts' });
   await expect(table).toBeVisible();
   if (page.viewportSize()!.width >= 768) {
+    // CS-097: hook columns are off by default and come back through the column control.
+    await page.getByLabel('Show hook columns').check();
     for (const heading of ['Content Source', 'Hook Template', 'Hook Alternatives', 'Content', 'Status']) {
       await expect(table.getByRole('columnheader', { name: heading, exact: true })).toBeVisible();
     }
@@ -102,6 +108,7 @@ test('Backlog editor moves across page 1/2 in either direction, with private sea
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByLabel('Find a post').fill('Synthetic body');
   await expect(page.getByText('45 posts · page 1 of 2')).toBeVisible();
+  await openFilters(page);
   await page.getByLabel('Sort').selectOption('hook');
   await expect(page.getByText('45 posts · page 1 of 2')).toBeVisible();
   await expect(page.getByLabel('Find a post')).toHaveValue('Synthetic body');
@@ -143,6 +150,7 @@ test('Backlog status reasons are visible on tap and keyboard without changing po
 
 test('Content Source filter narrows Library rows and preserves idea view separately', async ({ page }) => {
   await page.goto('/backlog');
+  await openFilters(page);
   const source = page.getByLabel('Source', { exact: true });
   const firstSource = await source.locator('option').nth(1).textContent();
   await source.selectOption({ label: firstSource! });
@@ -159,10 +167,12 @@ test('Backlog search, status, sort and column controls keep private search out o
   await expect(page.getByText('1 post · page 1 of 1')).toBeVisible();
   await expect(table.locator('[data-backlog-id]:visible')).toHaveCount(1);
   expect(page.url()).not.toContain('Most%20people');
+  await openFilters(page);
   await page.getByRole('group', { name: 'Platform', exact: true }).getByRole('button', { name: 'LinkedIn', exact: true }).click();
   await expect(page.getByLabel('Find a post')).toHaveValue('Most people negotiate the salary');
   await expect(page.getByText('1 post · page 1 of 1')).toBeVisible();
   await page.getByLabel('Find a post').fill('');
+  await openFilters(page);
   await page.getByLabel('Sort').selectOption('source');
   await expect(page).toHaveURL(/sort=source/);
   await page.getByRole('combobox', { name: 'Status' }).selectOption({ index: 1 });
@@ -210,13 +220,14 @@ test('the page shows the 2 synthetic source groups, closed by default, with idea
   await expect(page.locator('[data-library-id="IDEA-BL-0001"]:visible')).toHaveCount(0);
 });
 
-test('an opened group is a numbered table: one row per idea with its Library ID, hook and actions', async ({ page }) => {
+test('an opened group is a numbered table: one row per idea with its hook and actions, no Library ID or duplicate Approved column (CS-097)', async ({ page }) => {
   await page.goto('/backlog?view=ideas');
   const g = await openGroup(page, 'Synthetic Backlog Ideas');
   await expect(g.locator('[data-library-id]:visible')).toHaveCount(3);
   const first = row(g, 'IDEA-BL-0001');
   await expect(first).toContainText('1');
-  await expect(first).toContainText('IDEA-BL-0001');
+  await expect(g.getByRole('columnheader', { name: 'Library ID' })).toHaveCount(0);
+  await expect(g.getByRole('columnheader', { name: 'Approved', exact: true })).toHaveCount(0);
   await expect(first.getByRole('button', { name: /^Edit hook for IDEA-BL-0001/ })).toContainText('Remote roles hide a second negotiation.');
   await expect(first.getByRole('button', { name: 'Approve' })).toBeVisible();
   await expect(first.getByRole('button', { name: 'Skip' })).toBeVisible();
@@ -238,8 +249,8 @@ test('the Open link opens the side panel via the queue param', async ({ page }) 
 test('clicking the row itself (not a control) also opens the panel', async ({ page }) => {
   await page.goto('/backlog?view=ideas');
   const g = await openGroup(page, 'Synthetic Backlog Ideas');
-  // The Library ID cell is plain text, so this click lands on the row, not on a control.
-  await row(g, 'IDEA-BL-0002').getByText('IDEA-BL-0002', { exact: true }).click();
+  // The row-number cell is plain text, so this click lands on the row, not on a control.
+  await row(g, 'IDEA-BL-0002').getByText('2', { exact: true }).first().click();
   await expect(page).toHaveURL(/queue=IDEA-BL-0002/);
   await expect(page.getByRole('dialog').getByLabel('Hook')).toHaveValue('A slow counteroffer is still a counteroffer.');
 });
@@ -481,6 +492,7 @@ test('Backlog headers sort the whole inventory and a second click reverses it (C
   } else {
     // Phones: the same sort, direction and grouping through the filter controls.
     const firstCard = async () => (await rows.first().locator('span').first().textContent()) ?? '';
+    await openFilters(page);
     await page.getByLabel('Sort').selectOption('source');
     await expect(page).toHaveURL(/sort=source/);
     const ascending = await firstCard();
@@ -489,6 +501,7 @@ test('Backlog headers sort the whole inventory and a second click reverses it (C
     await expect.poll(async () => (await firstCard()).localeCompare(ascending)).toBeGreaterThan(0);
   }
 
+  await openFilters(page);
   await expect(page.getByLabel('PESTO', { exact: true })).toBeVisible();
   await page.getByLabel('Group', { exact: true }).selectOption('platform');
   await expect(page).toHaveURL(/group=platform/);

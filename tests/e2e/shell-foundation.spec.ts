@@ -16,7 +16,7 @@ for (const width of [1280, 375, 500, 750, 800, 801]) {
     await expect(nav.locator('[data-nav-count="/"]')).toHaveText('999+');
     const visibleLinks = nav.getByRole('link');
     expect(await visibleLinks.allTextContents()).toEqual(phone
-      ? ['Next up999+', 'Posts', 'Calendar', 'Backlog']
+      ? ['Next up999+', 'Posts', 'Calendar', 'Replies']
       : ['Next up999+', 'Posts', 'Calendar', 'Backlog', 'Published', 'Fix issues2', 'Replies']);
     await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible({ visible: !phone });
     await expect(nav.locator('summary')).toBeVisible({ visible: phone });
@@ -44,6 +44,9 @@ for (const width of [1280, 375, 500, 750, 800, 801]) {
     await expect(status).toContainText('Editing and saving are disabled until a fresh read succeeds.');
     await expect(page.getByRole('main').getByRole('region', { name: 'Integration status' })).toHaveCount(0);
     expect(await status.evaluate(el => el.previousElementSibling?.tagName)).toBe('HEADER');
+    // CS-097: the top bar carries no dead controls.
+    await expect(page.getByRole('button', { name: 'New post' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Notifications' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Add posts' })).toBeVisible();
     await expect(page.getByLabel('Account menu')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -64,7 +67,7 @@ test('only one copy of each navigation destination is accessible across the shel
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/dev/states');
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  const secondary = ['Published', 'Fix issues', 'Replies'];
+  const secondary = ['Backlog', 'Published', 'Fix issues'];
   const more = nav.getByText('More', { exact: true });
   await more.click();
   for (const name of secondary) await expect(nav.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(1);

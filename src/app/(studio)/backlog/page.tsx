@@ -74,9 +74,10 @@ export default async function BacklogPage({ searchParams }: { searchParams: Prom
     }, readiness);
     return (
       <>
-        <PageHeader title="Backlog" description="Posts from Content Library. Filter, review and edit them here." />
+        <PageHeader title="Backlog" description={<span className="max-md:hidden">Posts from Content Library. Filter, review and edit them here.</span>} />
+        <div className="flex flex-col">
+        <div className="max-md:order-last max-md:mt-4"><BacklogTotalsStrip key={stale ? 'stale' : 'live'} initial={libraryBacklogTotals(library)} readOnly={stale} /></div>
         {stale ? <StaleBacklogBanner readAt={readAt} retryHref={retryHref} /> : null}
-        <BacklogTotalsStrip key={stale ? 'stale' : 'live'} initial={libraryBacklogTotals(library)} readOnly={stale} />
         <nav aria-label="Backlog views" className="mb-4 flex gap-3 text-sm"><span aria-current="page" className="font-semibold">Posts ({library.length})</span><a className="text-primary underline" href="/backlog?view=ideas">Ideas in Content Queue</a></nav>
         <FilterBar filters={[
           { key: 'source', label: 'Source', options: view.sources.map((s) => ({ value: s, label: s })) },
@@ -85,10 +86,11 @@ export default async function BacklogPage({ searchParams }: { searchParams: Prom
           { key: 'status', label: 'Status', options: view.statusOptions.map((s) => ({ value: s, label: s })) },
           { key: 'group', label: 'Group', allLabel: 'None', options: BACKLOG_GROUP_OPTIONS },
           { key: 'sort', label: 'Sort', allLabel: 'Sheet order (#)', options: BACKLOG_SORT_OPTIONS },
-        ]} variant="toolbar" trailing={<SortDirectionToggle />} />
+        ]} variant="toolbar" collapseAll trailing={<SortDirectionToggle />} />
         {stale ? view.total === 0 ? <StateView kind={library.length ? 'no_match' : 'empty'} nextStep={library.length ? undefined : null} /> : <LibraryBacklogTable rows={view.rows.map(backlogListRow)} readOnly statuses={Object.fromEntries(view.rows.map(r => [r.value.libraryId, readiness.get(r.value.libraryId)!]))} sort={filters.sort} dir={filters.dir} group={filters.group} groupTotals={view.groupTotals} /> : <LibraryBacklogExplorer
           initial={{ ok: true, rows: view.rows.map(backlogListRow), statuses: Object.fromEntries(view.rows.map((r) => [r.value.libraryId, readiness.get(r.value.libraryId)!])), total: view.total, page: view.page, totalPages: view.totalPages, groupTotals: view.groupTotals }}
           filters={filters} canEdit={actor.role === 'owner'} pestoOptions={view.pestoOptions} emptyLibrary={library.length === 0} />}
+        </div>
         <PanelHost readOnly={stale} />
       </>
     );
@@ -119,7 +121,7 @@ export default async function BacklogPage({ searchParams }: { searchParams: Prom
         { key: 'source', label: 'Content Source', options: options.sources.map((s) => ({ value: s, label: s })) },
         { key: 'platform', label: 'Platform', control: 'chips', options: options.platforms.map((p) => ({ value: p, label: p })) },
         { key: 'approved', label: 'Approved', options: [{ value: 'yes', label: 'Approved' }, { value: 'no', label: 'Not yet approved' }] },
-      ]} />
+      ]} variant="toolbar" collapseAll />
       {total === 0 ? <StateView kind={queue.length ? 'no_match' : 'empty'} detail={queue.length ? 'No ideas match these filters.' : 'The Content Queue is empty.'} nextStep={queue.length ? undefined : null} /> :
         <ul className="flex flex-col gap-3">{paged.groups.map((group) => <li key={group.source}>
           <details key={`${group.source}-${filters.source ?? ''}-${filters.platform ?? ''}-${filters.approved ?? ''}`} open={Boolean(filters.source || filters.platform || filters.approved !== undefined)} className="group rounded-lg border border-line bg-card"><summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-2 text-sm marker:hidden [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">▸</span><span className="font-semibold">{group.source}</span><span className="text-ink-soft">({group.total} {group.total === 1 ? 'idea' : 'ideas'})</span></summary>

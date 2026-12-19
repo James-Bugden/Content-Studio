@@ -28,10 +28,8 @@ export function ShellFrame({ children, navigation, accountSlot, statusSlot }: {
     </aside>
     <div className="studio-workspace">
       <header className="studio-topbar">
-        <div className="studio-search" aria-hidden="true" />
         <GuardedLink href="/add" className="studio-new-post"><ShellIcon name="plus" /><span>Add posts</span></GuardedLink>
         <ShortcutsHelp />
-        <button type="button" className="studio-icon-button" aria-label="Notifications" disabled title="Notifications are not available yet"><ShellIcon name="bell" /></button>
         <details ref={account} className="studio-account" onKeyDown={event => {
           if (event.key === 'Escape' && account.current?.open) {
             account.current.open = false;

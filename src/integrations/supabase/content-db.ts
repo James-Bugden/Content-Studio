@@ -1,6 +1,6 @@
 import 'server-only';
 import type { MarkdownExport } from '@/application/markdown-export';
-import type { ContentBatchWrite, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
+import type { ContentBatchWrite, SlotCreate, SlotCreateResult, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
 import { z } from 'zod';
 import { AppError, isAppError } from '@/domain/errors';
 import { LIBRARY_HEADERS, SCHEDULE_HEADERS } from '@/domain/sheet-schema';
@@ -60,7 +60,8 @@ export class SupabaseContentDb implements ContentDb {
       }
     }
   }
-  private async rpc(name: string, params: Record<string, unknown>): Promise<ContentWriteResult> {
+  /** Guarded POST to one content RPC: write gate, bounded retry on serialization races, typed failures. */
+  private async call(name: string, params: Record<string, unknown>): Promise<unknown> {
     if (this.options.readOnly || process.env.CS_DATA_MODE === 'live' && !this.options.authorizeWrite) throw new AppError('FORBIDDEN', { provider: 'db', reason: 'live_db_writes_disabled' });
     await this.options.authorizeWrite?.(name);
     for (let attempt = 0; ; attempt++) {
@@ -78,19 +79,30 @@ export class SupabaseContentDb implements ContentDb {
           throw new AppError(response.status === 429 ? 'RATE_LIMITED' : sqlCode === '42501' ? 'FORBIDDEN'
             : typeof sqlCode === 'string' && /^(22|23)/.test(sqlCode) && sqlCode !== '23505' ? 'VALIDATION_FAILED' : 'PROVIDER_UNAVAILABLE', { provider: 'db', httpStatus: response.status });
         }
-        const parsed = writeResultSchema.safeParse(await response.json());
-        if (!parsed.success) throw new AppError('SCHEMA_DRIFT', { provider: 'db', kind: 'mutation_response' });
-        const result = parsed.data;
-        const state = result.steps[0]!.state;
-        const code = state === 'applied' || state === 'already_applied' ? null : state === 'stale' ? 'STALE_READ' : state === 'not_found' ? 'NOT_FOUND' : 'CONFLICT';
-        if (result.code !== code || result.ok !== (code === null) || ((result.ok || state === 'stale') && result.revision === null)
-          || (result.replayed && !result.ok)) throw new AppError('SCHEMA_DRIFT', { provider: 'db', kind: 'mutation_response' });
-        return result;
+        return await response.json();
       } catch (error) {
         if (isAppError(error)) throw error;
         throw new AppError('PROVIDER_UNAVAILABLE', { provider: 'db', reason: 'network' });
       }
     }
+  }
+  private async rpc(name: string, params: Record<string, unknown>): Promise<ContentWriteResult> {
+    const parsed = writeResultSchema.safeParse(await this.call(name, params));
+    if (!parsed.success) throw new AppError('SCHEMA_DRIFT', { provider: 'db', kind: 'mutation_response' });
+    const result = parsed.data;
+    const state = result.steps[0]!.state;
+    const code = state === 'applied' || state === 'already_applied' ? null : state === 'stale' ? 'STALE_READ' : state === 'not_found' ? 'NOT_FOUND' : 'CONFLICT';
+    if (result.code !== code || result.ok !== (code === null) || ((result.ok || state === 'stale') && result.revision === null)
+      || (result.replayed && !result.ok)) throw new AppError('SCHEMA_DRIFT', { provider: 'db', kind: 'mutation_response' });
+    return result;
+  }
+  async createScheduleSlots(w: SlotCreate): Promise<SlotCreateResult> {
+    const parsed = slotResultSchema.safeParse(await this.call('create_slots', { p_operation_id: w.operationId, p_patch_hash: w.patchHash,
+      p_actor_hash: w.actorHash, p_from: w.from, p_to: w.to, p_rows: w.rows }));
+    if (!parsed.success) throw new AppError('SCHEMA_DRIFT', { provider: 'db', kind: 'mutation_response' });
+    const r = parsed.data;
+    if (!r.ok) return { ok: false, code: 'CONFLICT' };
+    return { ok: true, created: r.created ?? 0, replayed: r.replayed === true };
   }
   async pendingMarkdownExports(): Promise<MarkdownExport[]> {
     const rows = await this.select<{ library_id: string; row_version: string | number; expected_body: string; body: string; queued_at: string }>('markdown_export', { order: 'library_id.asc' });
@@ -154,3 +166,6 @@ const writeResultSchema = z.object({ ok: z.boolean(), code: z.enum(['CONFLICT', 
   steps: z.array(z.object({ state: z.enum(['applied', 'already_applied', 'stale', 'not_found', 'conflict']), reason: z.string().optional() })).length(1),
   revision: z.union([z.number().int().positive().refine(Number.isSafeInteger), z.string().regex(/^[1-9]\d*$/)]).nullable(), replayed: z.boolean().optional(),
   ids: z.array(z.string().min(1).max(64)).max(40).optional() });
+
+const slotResultSchema = z.object({ ok: z.boolean(), created: z.number().int().min(0).optional(), replayed: z.boolean().optional() })
+  .refine(r => !r.ok || r.created !== undefined);

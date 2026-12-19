@@ -3,6 +3,7 @@ import type { BacklogPills, BacklogTab } from './backlog';
 import type { NextStep, Thumb } from './next-steps';
 import type { EditorModel, ReviewCard } from './views';
 import type { TypefullyDetailView } from './typefully-view';
+import type { SlotPlan } from './slot-pattern';
 
 /** Board read model types (UX redesign), shared by server and client. */
 export type PostSummary = {
@@ -55,6 +56,8 @@ export type Board = {
   window: { from: string; to: string };
   tasks: Task[];
   counts: { review: number; images: number; ready: number; openSlotsThisWeek: number; problems: number };
+  /** Default "Add slots" plan and how many days of slots remain (CS-102). Absent when the Schedule could not be read. */
+  slotPlan?: SlotPlan;
 };
 
 
