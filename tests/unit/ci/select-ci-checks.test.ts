@@ -130,3 +130,14 @@ describe('rules cover the suite', () => {
     expect(r.nightlyOnly).toEqual(['content-parity.spec.ts', 'sweep.spec.ts']);
   });
 });
+
+describe('CS-102 future slots spec', () => {
+  it('runs only against the database store, and is picked for the slot code', () => {
+    expect(DB_WRITE_ONLY).toContain('future-slots.spec.ts');
+    for (const p of ['src/domain/slot-pattern.ts', 'src/application/slots.ts', 'src/app/api/schedule/slots/route.ts', 'src/components/calendar/add-slots.tsx', 'tests/e2e/future-slots.spec.ts']) {
+      const r = select([p]);
+      expect(r.db, p).toContain('future-slots.spec.ts');
+      expect(r.default, p).not.toContain('future-slots.spec.ts');
+    }
+  });
+});

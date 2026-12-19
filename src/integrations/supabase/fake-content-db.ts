@@ -1,6 +1,6 @@
 import 'server-only';
 import type { MarkdownExport } from '@/application/markdown-export';
-import type { ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
+import type { SlotCreate, SlotCreateResult, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { syntheticLibraryRows, syntheticQueueRows, syntheticScheduleRows, syntheticSettingsRows } from '@/fixtures/synthetic';
 import { discoverHeaders, LIBRARY_HEADERS, SCHEDULE_HEADERS } from '@/domain/sheet-schema';
@@ -113,6 +113,29 @@ export class FakeContentDb implements ContentDb {
   async writeThrough(write: ContentWrite) { return this.mutate('copy', write); }
   async applyPatch(write: ContentWrite) { return this.mutate('patch', write); }
   async insertQueueIdea(write: ContentWrite) { return this.mutate('queue', write); }
+  private readonly slotOperations = new Map<string, { hash: string; actor: string; target: string; created: number }>();
+  /** Same contract as the SQL function: all or nothing, replay by operation ID, existing IDs skipped. */
+  async createScheduleSlots(w: SlotCreate): Promise<SlotCreateResult> {
+    this.check('write');
+    const target = `slots:${w.from}..${w.to}`;
+    const prior = this.slotOperations.get(w.operationId);
+    if (prior) {
+      if (prior.hash !== w.patchHash || prior.actor !== w.actorHash || prior.target !== target) return { ok: false, code: 'CONFLICT' };
+      return { ok: true, created: prior.created, replayed: true };
+    }
+    const have = new Set(this.seed.schedule.map(r => r.content_id));
+    const fresh = w.rows.filter(r => !have.has(r.content_id));
+    const base = syntheticContentDbSeed().schedule[0]!;
+    const blank = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, typeof v === 'string' ? '' : typeof v === 'boolean' ? false : null]));
+    const added = fresh.map(r => ({ ...blank, ...r, passthrough: {}, row_version: 1, source_sheet_row: null, sheet_revision: null,
+      final_synced_at: null, published_at: null, analytics_synced_at: null, final_synced_hash: '', source_link_url: '', image_file_url: '' }) as unknown as ContentScheduleRow);
+    this.seed.schedule.push(...added);
+    for (const row of added) this.history.push({ operation_id: w.operationId, target_kind: 'schedule', target_id: row.content_id, before_image: null, row_version_before: null, changed_fields: ['content_id'] });
+    this.audit.push({ operation_id: w.operationId, actor_hash: w.actorHash, target_kind: 'schedule', target_id: target, changed_fields: [`created:${added.length}`],
+      before_hash: null, after_hash: sha256(added.map(r => r.content_id).sort().join(',')), outcome: added.length ? 'applied' : 'already_applied' });
+    this.slotOperations.set(w.operationId, { hash: w.patchHash, actor: w.actorHash, target, created: added.length });
+    return { ok: true, created: added.length, replayed: false };
+  }
   private mutate(mode: 'patch' | 'queue' | 'copy', write: ContentWrite): ContentWriteResult {
     this.check('write');
     const { operationId, kind, id, data } = write;
