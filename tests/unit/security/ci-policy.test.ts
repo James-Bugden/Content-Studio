@@ -14,7 +14,7 @@ const both = `${gate}\n${nightly}`;
 const ci = nightly;
 
 describe('DEP-01 deterministic clean-checkout pipeline', () => {
-  it('gates merge on the DB-write journey at both widths using the verified synthetic build on Ubuntu', () => {
+  it('the nightly runs the DB-write journey at both widths using the verified synthetic build on Ubuntu', () => {
     const job = ci.match(/^  browser-db-write:\n([\s\S]*?)(?=^  [\w-]+:)/m)?.[1];
     expect(job).toBeDefined();
     for (const required of ['runs-on: ubuntu-latest', 'needs: verify', 'contents: read', 'actions: read',

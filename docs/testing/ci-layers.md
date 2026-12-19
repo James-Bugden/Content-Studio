@@ -54,6 +54,14 @@ or skipped: it changes nothing. Dispatch runs on a branch only print what the al
 would do (`--dry-run`). Logic and tests: `scripts/nightly-alarm.mjs`,
 `tests/unit/ci/nightly-alarm.test.ts`.
 
+## Known limits
+
+- A push to main is mapped from the previous commit only. If runs queue up, an
+  intermediate commit may not get its own mapped specs. The PR gate and the
+  nightly cover it.
+- GitHub pauses scheduled workflows after 60 days without repository activity.
+  The nightly is the only full-suite run, so re-enable it if it stops.
+
 ## What T1 means now
 
 For a change, T1 is the mapped specs the gate ran. The full browser suite is the

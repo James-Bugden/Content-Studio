@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 // @ts-expect-error dependency-free Node CLI
-import { CORE, DB_READ_ONLY, DB_WRITE_ONLY, NIGHTLY_ONLY, SMOKE, selectChecks, selectFallback } from '../../../scripts/select-ci-checks.mjs';
+import { RULES, CORE, DB_READ_ONLY, DB_WRITE_ONLY, NIGHTLY_ONLY, SMOKE, selectChecks, selectFallback } from '../../../scripts/select-ci-checks.mjs';
 
 /** CI-FAST-2: the merge-gate selector. */
 const known = readdirSync('tests/e2e').filter((f) => f.endsWith('.spec.ts'));
@@ -36,6 +36,7 @@ describe('a changed spec maps to itself', () => {
     for (const spec of DB_READ_ONLY) expect(select([`tests/e2e/${spec}`]).dbRead).toContain(spec);
     for (const spec of DB_WRITE_ONLY) expect(select([`tests/e2e/${spec}`]).db).toContain(spec);
     for (const spec of NIGHTLY_ONLY) {
+      // Not run by the gate: it prints a notice and the nightly runs it.
       const r = select([`tests/e2e/${spec}`]);
       expect(r.nightlyOnly).toContain(spec);
       expect(r.default).not.toContain(spec);
@@ -112,5 +113,20 @@ describe('mapping stays honest', () => {
     ];
     const r = selectChecks(paths);
     for (const spec of [...r.default, ...r.dbRead, ...r.db, ...r.nightlyOnly]) expect(known, spec).toContain(spec);
+  });
+});
+
+describe('rules cover the suite', () => {
+  it('every spec a rule names exists on disk, for every rule', () => {
+    for (const rule of RULES) for (const spec of rule.specs) expect(known, `${rule.re}`).toContain(spec);
+  });
+  it('every gate-runnable spec is reachable from a source path, not only from its own file', () => {
+    const reachable = new Set<string>([...CORE, ...RULES.flatMap((r: { specs: string[] }) => r.specs)]);
+    const missing = known.filter((s) => !reachable.has(s) && !NIGHTLY_ONLY.includes(s));
+    expect(missing).toEqual([]);
+  });
+  it('nightly-only specs are reported, never silently dropped', () => {
+    const r = select(['tests/e2e/sweep.spec.ts', 'tests/e2e/content-parity.spec.ts']);
+    expect(r.nightlyOnly).toEqual(['content-parity.spec.ts', 'sweep.spec.ts']);
   });
 });
