@@ -31,10 +31,13 @@ npm run test:e2e     # deterministic browser journeys against a production build
 
 `CS_DATA_MODE=fake` (the default) uses synthetic Content fixtures in `src/fixtures/synthetic.ts`. The synthetic Replies store additionally requires `CS_TEST_MODE=e2e` outside production; its seeds live in `src/replies/lib/server/memory-store.ts`. Fake mode is refused in production. `.env.example` lists variable names only; values live in Vercel or an untracked `.env.local`.
 
-CI runs on pushes to `main`, pull requests, manual dispatch and weekly on `main`
-(Monday 03:17 UTC). The scheduled run uses the existing verify and browser jobs,
-synthetic providers, no repository secrets, read-only permissions and actions pinned
-to commit SHAs. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+CI has two layers. The merge gate ([ci.yml](.github/workflows/ci.yml)) runs on every
+pull request and push to `main`: static checks, unit tests, build, dependency audit,
+a smoke browser test and only the browser specs that match the files you changed. The
+full suite ([nightly.yml](.github/workflows/nightly.yml)) runs every night at 03:17 UTC
+and on manual dispatch. Both use synthetic providers, no repository secrets,
+read-only permissions and actions pinned to commit SHAs. See
+[docs/testing/ci-layers.md](docs/testing/ci-layers.md).
 
 `POST /api/test-auth` and `POST /api/test-control` return HTTP 404 in production. Both
 handlers use `testAuthEnabled`, which requires fake data and e2e mode outside

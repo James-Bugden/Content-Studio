@@ -33,10 +33,12 @@ handlers are guarded by `testAuthEnabled`: fake data, `CS_TEST_MODE=e2e`, and
 `VERCEL_ENV` other than `production`. The production route exclusions and the
 policy's fake/e2e production denial are asserted in `tests/unit/auth/policy.test.ts`.
 
-The existing CI workflow also runs weekly on `main` (Monday 03:17 UTC). Inspect the
-scheduled run's verify and browser job results in GitHub Actions for dependency or
-test rot. This uses synthetic providers without secrets; it does not probe live
-provider health. See [ci.yml](../../.github/workflows/ci.yml).
+The nightly workflow runs the full suite on `main` every night (03:17 UTC). When it
+is red it opens, or comments on, one issue labelled `nightly-red`; a green run closes
+it. Open that issue for dependency or test rot. This uses synthetic providers without
+secrets; it does not probe live provider health. See
+[nightly.yml](../../.github/workflows/nightly.yml) and
+[ci-layers.md](../testing/ci-layers.md).
 
 | Failure | How it is injected | Expected outcome | Evidence |
 | --- | --- | --- | --- |

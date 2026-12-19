@@ -3,13 +3,13 @@
 The `sweep-375`/`sweep-1280` route projects run `tests/e2e/sweep.spec.ts`; the
 `sweep-fault-375`/`sweep-fault-1280` projects run `sweep-faults.spec.ts`. Both use
 the same detectors in `sweep-checks.ts`. Existing journey projects exclude both.
-CI runs all four groups on one free `ubuntu-latest` runner, with four workers,
+The nightly workflow runs all four groups (the merge gate does not run the sweep) on one free `ubuntu-latest` runner, with four workers,
 one server process per group and no retries. The 240-second execution budget is
 reported separately in JSON, Markdown, the job summary and an over-budget warning
 annotation. It does not fail otherwise complete tests. Isolated sweeps have a
 360-second hard global timeout in the repository Playwright config; timed-out or
 incomplete tests still fail. This gives 50% headroom above the target, so ordinary
-10–20% runner variance does not fail PR, main or weekly runs on timing alone.
+10–20% runner variance does not fail nightly runs on timing alone.
 This PC uses two workers to respect its 16 GB memory limit. Each file/project
 remains serial; mutable fakes are never shared between workers. The
 sweep reuses the synthetic production bundle already built by `verify`, downloaded
