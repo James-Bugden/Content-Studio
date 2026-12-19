@@ -57,7 +57,8 @@ export function StateLabel({ state }: { state: SlotState }) {
 /** Secondary line for a condition that is not one of the four states. */
 export function StateNote({ slot }: { slot: SlotSummary }) {
   const note = slotNote(slot);
-  return note ? <span data-state-note className="block break-words text-xs text-ink-soft">{note}</span> : null;
+  const bad = slot.statusLabel === 'Error' || slot.statusLabel === 'Unrecognised';
+  return note ? <span data-state-note className={`block break-words text-xs ${bad ? 'font-semibold text-block' : 'text-ink-soft'}`}>{bad ? <span aria-hidden="true">● </span> : null}{note}</span> : null;
 }
 
 /** The one legend above every calendar view. */

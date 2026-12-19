@@ -19,7 +19,6 @@ import {
   SLOT_STATE_META,
   slotNote,
   slotState,
-  slotStatus,
   sortByTime,
   urgentCount,
 } from '@/domain/calendar';
@@ -156,31 +155,6 @@ describe('day helpers', () => {
   });
 });
 
-describe('slotStatus never relies on colour', () => {
-  it.each([
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Published' }), '✓', 'Published'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Scheduled' }), '◐', 'Scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Typefully Draft' }), '◔', 'Not scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }), '◔', 'Not scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Ready' }), '○', 'Not in Typefully'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'ZH Review' }), '◑', 'In review'],
-    [slot({ contentId: '2026-10-01-2ND-X' }), '○', 'Open'],
-    [slot({ contentId: '2026-10-01-2ND-TH', step: step('wait', 'later', 'Waiting for X') }), '·', 'Waiting for X'],
-    [slot({ contentId: '2026-09-29-2ND-X', step: step('done', 'none', 'Missed') }), '×', 'Missed'],
-  ])('%#: glyph %s and word %s', (s, glyph, label) => {
-    expect(slotStatus(s)).toMatchObject({ glyph, label });
-  });
-});
-
-describe('status words that are not done (CS-098)', () => {
-  it('only Scheduled and Published look finished; Planned, Typefully Draft and Ready look unfinished', () => {
-    const look = (statusLabel: string) => slotStatus(filled('2026-10-01-MAIN-X', '08:00', { statusLabel })).look;
-    expect(look('Published')).toBe('published');
-    expect(look('Scheduled')).toBe('scheduled');
-    for (const label of ['Planned', 'Typefully Draft', 'Ready']) expect(look(label), label).toBe('unscheduled');
-  });
-});
-
 describe('the four slot states (CS-101, CAL-2)', () => {
   const state = (statusLabel: string, over: Partial<SlotSummary> = {}) => slotState(filled('2026-10-01-MAIN-X', '08:00', { statusLabel, ...over }));
 
@@ -217,7 +191,7 @@ describe('the four slot states (CS-101, CAL-2)', () => {
     expect(slotNote(slot({ contentId: '2026-09-29-2ND-X', step: step('done', 'none', 'Missed') }))).toBe('Missed');
     expect(slotNote(slot({ contentId: '2026-10-01-2ND-X' }))).toBeNull();
     expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'ZH Review' }))).toBe('In review');
-    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }))).toMatch(/not set to publish/);
+    expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }))).toMatch(/Typefully draft, not set to publish/);
     expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Error' }))).toBe('Typefully error');
     expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Scheduled' }))).toBeNull();
     expect(slotNote(filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Published' }))).toBeNull();
@@ -233,7 +207,7 @@ describe('needsSummary', () => {
       slot({ contentId: '2026-10-01-2ND-X' }),
       slot({ contentId: '2026-10-01-3RD-X' }),
     ];
-    expect(needsSummary(items)).toBe('2 Chinese versions to update, 1 post to finish, 2 empty slots');
+    expect(needsSummary(items)).toBe('2 Chinese versions to update, 1 post to finish, 2 empty slots (2 urgent)');
     expect(needsSummary([items[3]!])).toBe('1 empty slot');
     expect(needsSummary([])).toBe('');
   });

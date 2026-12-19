@@ -103,6 +103,8 @@ test.describe('desktop, 1280 px', () => {
     await expect(oct1.locator('[data-platform-marks="X"]')).toContainText('X', { useInnerText: true });
     await expect(oct1).not.toContainText('1/2');
     await expect(oct1).toHaveAttribute('data-has-slots', 'yes');
+    // Days with an urgent step say so in the cell.
+    await expect(grid.locator('[data-date="2026-10-02"] [data-urgent]')).toContainText('urgent', { useInnerText: true });
     // A day with no slots says so and is marked differently from a day of empty slots.
     const oct20 = grid.locator('[data-date="2026-10-20"]');
     await expect(oct20).toHaveAttribute('data-has-slots', 'no');

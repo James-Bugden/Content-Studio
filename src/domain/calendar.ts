@@ -172,9 +172,6 @@ export function dayWorthListing(slots: SlotSummary[]): boolean {
   return slots.some((s) => !s.empty || s.step.kind === 'fill_slot');
 }
 
-export type SlotLook = 'published' | 'scheduled' | 'unscheduled' | 'review' | 'open' | 'waiting' | 'missed' | 'problem';
-export type SlotStatus = { glyph: string; label: string; look: SlotLook };
-
 /** The one set of words for where a post is, used on Calendar and Next up. */
 export const STATUS_WORDS = { scheduled: 'Scheduled', draft: 'Not scheduled', notSent: 'Not in Typefully' } as const;
 
@@ -218,7 +215,7 @@ export function slotNote(s: SlotSummary): string | null {
       return null;
     case 'Planned':
     case 'Typefully Draft':
-      return 'Draft in Typefully, not set to publish yet';
+      return 'Saved as a Typefully draft, not set to publish yet';
     case 'Error':
       return 'Typefully error';
     case 'Unrecognised':
@@ -230,6 +227,7 @@ export function slotNote(s: SlotSummary): string | null {
 
 /** One short line for "Needs you this week": "2 Chinese versions to update, 5 empty slots". */
 export function needsSummary(items: SlotSummary[]): string {
+  const urgent = items.filter((s) => s.step.urgency === 'now').length;
   const zh = items.filter((s) => ['update_chinese', 'translate', 'review_chinese'].includes(s.step.kind)).length;
   const fills = items.filter((s) => s.step.kind === 'fill_slot').length;
   const other = items.length - zh - fills;
@@ -237,33 +235,6 @@ export function needsSummary(items: SlotSummary[]): string {
   if (zh) parts.push(plural(zh, 'Chinese version to update', 'Chinese versions to update'));
   if (other) parts.push(plural(other, 'post to finish', 'posts to finish'));
   if (fills) parts.push(plural(fills, 'empty slot', 'empty slots'));
-  return parts.join(', ');
-}
-
-/** Status in words with a glyph, so it never depends on colour (UX-07). */
-export function slotStatus(s: SlotSummary): SlotStatus {
-  if (s.step.kind === 'done' && s.step.action === 'Missed') return { glyph: '×', label: 'Missed', look: 'missed' };
-  if (s.empty) {
-    if (s.step.kind === 'wait') return { glyph: '·', label: 'Waiting for X', look: 'waiting' };
-    return { glyph: '○', label: 'Open', look: 'open' };
-  }
-  switch (s.statusLabel) {
-    case 'Published':
-      return { glyph: '✓', label: 'Published', look: 'published' };
-    case 'Scheduled':
-      return { glyph: '◐', label: 'Scheduled', look: 'scheduled' };
-    case 'Planned':
-    case 'Typefully Draft':
-      // In Typefully but not set to publish yet: must not read as finished.
-      return { glyph: '◔', label: STATUS_WORDS.draft, look: 'unscheduled' };
-    case 'Ready':
-      // Approved and in a slot, but nothing is in Typefully yet.
-      return { glyph: '○', label: STATUS_WORDS.notSent, look: 'unscheduled' };
-    case 'Error':
-      return { glyph: '●', label: 'Typefully error', look: 'problem' };
-    case 'Unrecognised':
-      return { glyph: '●', label: 'Needs a fix', look: 'problem' };
-    default:
-      return { glyph: '◑', label: 'In review', look: 'review' };
-  }
+  const text = parts.join(', ');
+  return urgent ? `${text} (${urgent} urgent)` : text;
 }

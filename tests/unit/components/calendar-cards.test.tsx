@@ -18,7 +18,7 @@ const slot: SlotSummary = {
 
 it.each([
   ['Ready', 'In slot, not in Typefully', null],
-  ['Planned', 'In slot, not in Typefully', 'Draft in Typefully, not set to publish yet'],
+  ['Planned', 'In slot, not in Typefully', 'Saved as a Typefully draft, not set to publish yet'],
   ['Scheduled', 'Scheduled in Typefully', null],
   ['Published', 'Published', null],
 ])('shows %s as the plain state "%s", never as a fifth state', (statusLabel, words, note) => {
