@@ -66,7 +66,7 @@ export function PanelImage({ initial, imageBrief, canEdit, copyDirty, onChanged,
         <ChoiceButton label="Screenshot" pressed={initial.decision === 'screenshot'} disabled={disabled} dim={disabled} onClick={editBrief} />
       </div>
       <p className="text-sm" data-testid="image-state"><strong>{undecided ? 'Image decision needed' : noImage ? 'No image needed' : initial.decision === 'screenshot' ? 'Needs a screenshot' : 'Needs an image'}</strong><span className="text-ink-soft"> · {initial.imageStatus} · {initial.decisionLabel}</span></p>
-      {initialReason ? <p className="text-sm"><span className="font-semibold">AI suggestion: </span><span className="text-ink-soft">{initialReason}</span></p> : null}
+      {initialReason ? <p className="text-sm"><span className="font-semibold">Reason: </span><span className="text-ink-soft">{initialReason}</span></p> : null}
     </> : <>
     <p><strong>{undecided ? 'Image decision needed' : noImage ? 'No image needed' : 'Needs an image'}</strong></p>
     <p className="text-sm">{initialReason || 'Reason not recorded.'}</p>

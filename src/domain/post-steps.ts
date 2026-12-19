@@ -21,6 +21,8 @@ export type PostStepInput = {
   slotted: boolean;
   /** The Typefully status of that slot, when known. `null` means unknown or not read. */
   typefully: TypefullyStatus | null;
+  /** False while Typefully has not been read (loading or unavailable): the steps after Slot are then unknown, not "not done". Default true. */
+  typefullyKnown?: boolean;
 };
 
 /** How far along the five steps this post really is: the count of finished steps. */
@@ -36,9 +38,10 @@ function finished(input: PostStepInput): number {
 }
 
 export function postSteps(input: PostStepInput): PostStep[] {
-  const done = finished(input);
+  const unknown = input.slotted && input.typefullyKnown === false;
+  const done = unknown ? 2 : finished(input);
   return POST_STEP_KEYS.map((key, index): PostStep => {
-    const state: PostStepState = index < done ? 'done' : index === done ? 'current' : 'todo';
+    const state: PostStepState = index < done ? 'done' : index === done && !unknown ? 'current' : 'todo';
     const step: PostStep = { key, label: POST_STEP_LABEL[key], state };
     if (key === 'draft' && input.typefully === 'Error') step.note = 'Typefully reported an error';
     return step;

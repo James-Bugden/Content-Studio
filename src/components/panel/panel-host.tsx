@@ -44,6 +44,8 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const [moving, setMoving] = useState(false);
   /** Where the post's title, meta and tabs go on desktop: the one header row (CS-100). */
   const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
+  /** The queue the open post came from. An approved post drops out of its lane, so the column keeps the list it opened with (CS-100). */
+  const [queueSnapshot, setQueueSnapshot] = useState<NonNullable<typeof navigation>['queue'] | null>(null);
   const [navigationError, setNavigationError] = useState('');
   const [failedDirection, setFailedDirection] = useState<-1 | 1>(1);
   const { guard, dialog } = useLeaveConfirmation();
@@ -164,6 +166,12 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const hasPrevious = byNavigation ? index > 0 || index === 0 && (navigation?.page ?? 1) > 1 : Boolean(post && neighbour(listIds, post, -1));
   const hasNext = byNavigation ? index >= 0 && (index < (navigation?.ids.length ?? 0) - 1 || (navigation?.page ?? 1) < (navigation?.totalPages ?? 1)) : Boolean(post && neighbour(listIds, post, 1));
 
+  const liveQueue = navigation?.queue && post && index >= 0 ? navigation.queue : null;
+  useEffect(() => {
+    if (liveQueue) queueMicrotask(() => setQueueSnapshot(liveQueue));
+    else if (!post) queueMicrotask(() => setQueueSnapshot(null));
+  }, [liveQueue, post]);
+  const shownQueue = liveQueue ?? (post && queueSnapshot?.items.some((i) => i.id === post) ? queueSnapshot : null);
   const position = navigation && post && index >= 0 ? `${(navigation.page - 1) * (navigation.pageSize ?? LIBRARY_BACKLOG_PAGE_SIZE) + index + 1} of ${navigation.total}` : undefined;
   const nextOnPage = navigation && index >= 0 ? navigation.ids[index + 1] ?? null : null;
 
@@ -317,7 +325,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
             {moving ? <StateView kind="loading" title="Loading adjacent post…" /> : null}
             {navigationError ? <InlineResult tone="error">{navigationError} <button type="button" className="min-h-11 font-semibold underline" onClick={() => moveTo(failedDirection)}>Try again</button></InlineResult> : null}
             <div className="flex min-h-0 flex-1">
-            {post && libraryNav?.queue && index >= 0 ? <QueueColumn queue={libraryNav.queue} current={post} position={position} onOpen={openFromQueue} disabled={moving} /> : null}
+            {post && shownQueue ? <QueueColumn queue={shownQueue} current={post} position={position} onOpen={openFromQueue} disabled={moving} /> : null}
             <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:outline-none">
               {post && pathname === '/backlog' ? <BacklogPostPanel key={post} libraryId={post} nextId={nextOnPage} position={position} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
               {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} headerHost={headerHost} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}

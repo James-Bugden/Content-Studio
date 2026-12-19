@@ -103,7 +103,7 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
         <button type="button" data-shortcut="approve-and-queue" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title="Approve and queue (Ctrl or Cmd + Shift + Enter)" className={buttonClass('approve')} disabled={noEditsBlock} onClick={() => void run('approve_and_queue')}>
           {busy === 'approve_and_queue' ? 'Approving…' : 'Approve and queue'}
         </button>
-        {variant === 'band' ? <span className="text-xs text-ink-soft" data-testid="approve-shortcut-hint"><kbd className="rounded border border-line bg-paper px-1 font-sans">Ctrl</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Shift</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Enter</kbd></span> : null}
+        {variant === 'band' ? <span className="hidden text-xs text-ink-soft min-[1280px]:inline" data-testid="approve-shortcut-hint"><kbd className="rounded border border-line bg-paper px-1 font-sans">Ctrl</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Shift</kbd> + <kbd className="rounded border border-line bg-paper px-1 font-sans">Enter</kbd></span> : null}
         <button type="button" className={buttonClass('secondary')} disabled={noEditsBlock} onClick={() => void run('approve')}>
           {busy === 'approve' ? 'Approving…' : 'Approve only'}
         </button>

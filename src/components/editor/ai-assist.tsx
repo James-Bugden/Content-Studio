@@ -192,7 +192,10 @@ export function AiAssist({ libraryId, text, canEdit, decided, dirty, revision, o
           {failures.length > 0 ? <span className="font-semibold text-block">{failures.length === 1 ? '1 check failed' : `${failures.length} checks failed`}</span> : null}
           {anyResult || failures.length > 0 ? <button type="button" className="inline-flex min-h-11 items-center underline" aria-expanded={detailsOpen} onClick={() => { const next = !detailsOpen; setDetailsOpen(next); if (next) onDetails?.(); }}>Details</button> : null}
         </div>
-        {detailsOpen ? <div className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-card p-3" data-ai-details>{imageLine}{hookList}{failureViews}</div> : null}
+        {recorded.kind === 'failed' ? <p role="status" className="text-sm font-semibold text-block">The image decision was not recorded. Choose it under Image.</p> : null}
+        {recorded.kind === 'skipped' ? <p role="status" className="text-sm text-ink-soft">Save the draft to record the image decision.</p> : null}
+        {failureViews}
+        {detailsOpen ? <div className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-card p-3" data-ai-details>{imageLine}{hookList}</div> : null}
       </div>
     );
   }

@@ -193,9 +193,12 @@ export function PostPanel({ libraryId, headerHost = null, onSaved, onSaveFailed 
   const draft = model.markdown.state === 'ok' ? model.markdown.body : model.sheet.draft;
   const firstLine = draft.split('\n').find((line) => line.trim())?.trim() ?? '';
   const meta = [summary.platform, data.theme || 'No theme', `${summary.reviewStatus}${summary.scheduledAs.length ? ' · scheduled' : ''}`].join(' · ');
-  const stepNotes = stepInfo?.chineseNeeded && slotContentId
+  const draftOpen = slotted && stepInfo && (stepInfo.status === 'Not Sent' || stepInfo.status === 'Error');
+  const stepNotes = slotContentId && stepInfo?.chineseNeeded
     ? { draft: <>Needs the Chinese Threads version first. <OpenPanelLink target={{ slot: slotContentId }} className="underline">Open it</OpenPanelLink></> }
-    : {};
+    : slotContentId && draftOpen
+      ? { draft: <>Not in Typefully yet. <OpenPanelLink target={{ slot: slotContentId }} className="underline">Open the slot to create the draft</OpenPanelLink></> }
+      : slotted && !stepInfo?.status ? { draft: 'Typefully has not been read yet.' } : {};
 
   const header = (
     <header className="flex items-start gap-3 min-[1280px]:items-center">
@@ -301,7 +304,7 @@ export function PostPanel({ libraryId, headerHost = null, onSaved, onSaveFailed 
 
       {approved ? (
         <section aria-label="After approval" className="rounded-lg border border-line bg-card p-3">
-          <StepLine input={{ approved: card.reviewStatus === 'Approved' || slotted, slotted, typefully: stepInfo?.status ?? null }} notes={stepNotes} />
+          <StepLine input={{ approved: card.reviewStatus === 'Approved' || slotted, slotted, typefully: stepInfo?.status ?? null, typefullyKnown: !slotted || Boolean(stepInfo && stepInfo.status) }} notes={stepNotes} />
         </section>
       ) : null}
 

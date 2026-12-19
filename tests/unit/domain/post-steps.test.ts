@@ -42,4 +42,9 @@ describe('post step line (WS-5)', () => {
     expect(states(steps)).toBe('done,done,current,todo,todo');
     expect(steps[2]!.note).toMatch(/error/i);
   });
+  it('Typefully not read yet: Slot is done and nothing after it is claimed, no current step', () => {
+    const steps = postSteps({ approved: true, slotted: true, typefully: null, typefullyKnown: false });
+    expect(states(steps)).toBe('done,done,todo,todo,todo');
+    expect(currentStep(steps)).toBeNull();
+  });
 });

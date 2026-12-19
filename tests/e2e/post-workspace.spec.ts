@@ -107,6 +107,20 @@ test('WS-2: the queue column follows the library, and Previous, Next, J, K and C
   await expect(page).toHaveURL(new RegExp(`post=${rowIds[2]}`));
 });
 
+test('WS-2: approving a post keeps the queue column, with the approved post still shown', async ({ page }) => {
+  test.skip(!wide(page), 'The queue column is a desktop feature');
+  await page.goto('/review');
+  await page.getByRole('link', { name: /Start reviewing/ }).click();
+  const panel = dialog(page);
+  const queue = panel.getByRole('navigation', { name: 'Post queue' });
+  await expect(queue).toBeVisible();
+  const before = await queue.locator('[data-queue-id]').count();
+  await panel.getByRole('button', { name: 'Approve only' }).click();
+  await expect(panel.getByText('Approved.').first()).toBeVisible();
+  await expect(queue).toBeVisible();
+  expect(await queue.locator('[data-queue-id]').count()).toBe(before);
+});
+
 test('WS-2: J, K and Ctrl+Enter also work when the panel opens from Next up', async ({ page }) => {
   await page.goto('/');
   const first = page.locator('main a[aria-haspopup="dialog"][href*="post="]').first();
