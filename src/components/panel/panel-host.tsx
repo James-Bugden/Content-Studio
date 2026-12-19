@@ -124,11 +124,20 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const lastIds = useRef<string[]>([]);
   useEffect(() => {
     if (onBacklog || !post) return;
-    const live = listPostIds();
-    if (live.includes(post)) lastIds.current = live;
-    const ids = lastIds.current;
-    queueMicrotask(() => setListIds((previous) => (previous.join('|') === ids.join('|') ? previous : ids)));
-  });
+    const read = () => {
+      const live = listPostIds();
+      if (live.includes(post)) lastIds.current = live;
+      const ids = lastIds.current;
+      setListIds((previous) => (previous.join('|') === ids.join('|') ? previous : ids));
+    };
+    queueMicrotask(read);
+    // The list behind the panel can stream in or refresh after the panel opens; follow it.
+    const root = document.querySelector('main') ?? document.body;
+    let frame = 0;
+    const observer = new MutationObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(read); });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [onBacklog, post, pathname, params]);
   // Saving, approving or moving on disables or replaces the button that had focus, which would drop it to the page
   // behind the panel and stop every shortcut. When that happens, put it back inside the panel.
   useEffect(() => {
