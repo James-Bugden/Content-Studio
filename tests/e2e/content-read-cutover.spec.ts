@@ -32,13 +32,13 @@ test('MIG-11 N1/N2: ordinary lag and refused rows have truthful row-specific rec
   await page.goto('/reconcile');
   const pending = page.locator('[data-reconcile-kind="refresh_pending"] article');
   await expect(pending).toHaveCount(2);
-  await expect(pending.filter({ hasText: 'SYN-L001:' })).toContainText('Copy refused (refused_numeric)');
-  await expect(pending.filter({ hasText: 'SYN-L002:' })).toContainText('behind the Sheet');
+  await expect(pending.filter({ hasText: 'Post SYN-L001' })).toContainText('Copy refused (refused_numeric)');
+  await expect(pending.filter({ hasText: 'Post SYN-L002' })).toContainText('behind the Sheet');
   for (const item of await pending.all()) await expect(item).not.toContainText('Saved in the Sheet');
   await page.getByRole('button', { name: 'Run content import' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Content import completed.' })).toBeVisible();
   await expect(pending).toHaveCount(1);
-  await expect(pending).toContainText('SYN-L001:');
+  await expect(pending).toContainText('Post SYN-L001');
   await expect(pending).toContainText('imports continue for other rows');
   expect((await new AxeBuilder({ page }).include('[data-reconcile-kind="refresh_pending"]').analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -65,7 +65,8 @@ test('MIG-11: Sheet save succeeds during copy failure, next import repairs the v
   await page.goto('/reconcile');
   await expect(page.getByText('Store mode: db-read. Sheet remains authoritative.')).toBeVisible();
   const pending = page.locator('[data-reconcile-kind="refresh_pending"] article');
-  await expect(pending).toContainText('SYN-L001: database refresh pending');
+  await expect(pending).toContainText('Database refresh pending');
+  await expect(pending).toContainText('Post SYN-L001');
   expect((await new AxeBuilder({ page }).include('[data-reconcile-kind="refresh_pending"]').analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `test-results/cutover-pending-${test.info().project.name}.png`, fullPage: true });
