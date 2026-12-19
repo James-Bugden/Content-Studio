@@ -72,7 +72,15 @@ test('UX-LIST-1: Backlog URL filters stay applied behind the Filters button', as
 test('UX-LIST-2: a phone card lists only what is still to do and the next step', async ({ page }) => {
   test.skip(!phone(page), 'phone cards only');
   await page.goto('/review');
-  const card = page.locator('ul.md\\:hidden > li[data-library-id]').first();
+  const cards = page.locator('ul.md\\:hidden > li[data-library-id]');
+  await expect(cards.first()).toBeVisible();
+  // The first synthetic post still has work to do, so it must list it (the test cannot pass on an absent list).
+  await expect(cards.first().getByRole('list', { name: 'Still to do' }).getByRole('listitem').first()).toBeVisible();
+  // Every list that is shown carries no finished step.
+  for (const list of await page.getByRole('list', { name: 'Still to do' }).all()) {
+    await expect(list).not.toContainText(/Done|Cleared|✓/);
+  }
+  const card = cards.first();
   await expect(card.getByRole('list', { name: 'Still to do' })).not.toContainText('Done');
   await expect(card.getByRole('list', { name: 'Still to do' })).not.toContainText('Cleared');
   expect(await card.getByText('Approved').count()).toBeLessThanOrEqual(1);
