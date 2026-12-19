@@ -39,7 +39,9 @@ export type WorkspaceControl = {
  * conflict behaviour; after a hook choice the whole editor reloads from the
  * authoritative model so the hook and the draft stay in step.
  */
-export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, reviewActions = false, inlineImage = false, onSaved, onSaveFailed, onReviewed, controlRef, imageSection }: {
+export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, reviewActions = false, inlineImage = false, onSaved, onSaveFailed, onReviewed, onChanged, controlRef, imageSection }: {
+  /** The hook, PESTO or another field changed the row, so the panel's own copy of its review state is stale. */
+  onChanged?: () => void;
   inlineImage?: boolean;
   controlRef?: React.Ref<WorkspaceControl>;
   /** The image check and sketch options; its check button is placed under More checks. */
@@ -170,6 +172,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
           suggestions={model.pestoOptions}
           onSaved={() => {
             void reload(!focusMode);
+            onChanged?.();
             if (focusMode) onSaved?.();
           }}
         />
@@ -186,7 +189,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
           <PostEditor key={editorKey} externalRevision={reviewRevision} handleRef={editorHandle} onPendingHookChange={setPendingHook} onHookSaved={(hook) => setModel((m) => ({ ...m, sheet: { ...m.sheet, hook } }))}
             assist={<AiAssist libraryId={model.libraryId} text={text} canEdit={canEdit} decided={model.visual.trim() !== '' && model.visual !== 'Undecided'} dirty={snapshot.dirty} revision={snapshot.sheetRevision}
               onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
-              onQaResult={(proposal) => setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 }))}
+              onQaResult={(proposal) => { setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 })); if (proposal.findings.length > 0) setMoreOpen(true); }}
               onDecided={(decision, revision) => { editorHandle.current?.setRevision(revision); setModel((m) => ({ ...m, visual: decision })); }}
               onRevision={(revision) => editorHandle.current?.setRevision(revision)} />}
             model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode}
@@ -225,6 +228,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
         blockedReason={snapshot.dirty ? `Save the draft first; the hook saves to the same post.` : undefined}
         onSaved={() => {
           void reload(!focusMode);
+          onChanged?.();
           if (focusMode) onSaved?.();
         }}
       />
@@ -254,7 +258,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
         sheetRevision={snapshot.sheetRevision}
         sectionHash={snapshot.sectionHash}
         canEdit={canEdit}
-        onChanged={() => void reload()}
+        onChanged={() => { void reload(); onChanged?.(); }}
         onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
       />;
   }

@@ -283,7 +283,7 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
             </div>
             {moving ? <StateView kind="loading" title="Loading adjacent post…" /> : null}
             {navigationError ? <InlineResult tone="error">{navigationError} <button type="button" className="min-h-11 font-semibold underline" onClick={() => moveTo(failedDirection)}>Try again</button></InlineResult> : null}
-            <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none">
+            <div ref={body} tabIndex={-1} role="group" aria-labelledby="panel-title" data-panel-body className="min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none focus-visible:outline-none">
               {post && pathname === '/backlog' ? <BacklogPostPanel key={post} libraryId={post} nextId={nextOnPage} position={position} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
               {post && pathname !== '/backlog' ? <PostPanel key={post} libraryId={post} onSaved={onDraftSaved} onSaveFailed={onDraftSaveFailed} /> : null}
               {slot ? <SlotPanel key={slot} contentId={slot} /> : null}

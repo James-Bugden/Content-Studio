@@ -190,6 +190,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
             blockers={card.gates.blockers}
             sheetRevision={card.revision}
             dirty={dirty}
+            getDirty={() => Boolean(control.current?.isDirty()) || isAnyDirty()}
             saveFirst={async () => {
               // Only the draft itself is saved here; anything else unsaved (an image reason) still has to be dealt with.
               if (!control.current?.isDirty()) return { ok: false, message: 'Save or undo your other changes first, then approve.' };
@@ -280,6 +281,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
             imageSection={({ checkHost }) => <ImageSection bare libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} />}
             onSaved={() => { void refresh().then(() => { setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved.' }); onSaved?.(); }); }}
             onSaveFailed={onSaveFailed}
+            onChanged={() => void refresh()}
             onReviewed={(text) => { void refresh().then(() => setResult({ tone: 'success', text })); }} />
         </div>
       ) : null}

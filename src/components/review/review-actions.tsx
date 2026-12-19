@@ -28,11 +28,13 @@ const DONE: Record<Action, string> = {
 
 export type SaveFirst = () => Promise<{ ok: true; revision: string } | { ok: false; message: string }>;
 
-export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa, variant = 'section', saveFirst }: {
+export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision, dirty, onDone, imageHref, onShowQa, variant = 'section', saveFirst, getDirty }: {
   /** `band` is the row of buttons at the top of the panel; `section` is the boxed Review block. */
   variant?: 'section' | 'band';
   /** Saves unsaved edits through the editor's own guarded save and returns the new revision. Approve calls it first. */
   saveFirst?: SaveFirst;
+  /** Read at click time, so an edit typed a moment ago is never missed. */
+  getDirty?: () => boolean;
   imageHref?: string;
   onShowQa?: () => void;
   libraryId: string;
@@ -67,12 +69,13 @@ export function ReviewActions({ libraryId, reviewStatus, blockers, sheetRevision
   async function go(action: Action) {
     let expectedRevision = sheetRevision;
     if (action !== 'request_changes') {
-      if (dirty && saveFirst) {
+      const unsaved = getDirty ? getDirty() : dirty;
+      if (unsaved && saveFirst) {
         // Approve never writes around the guarded save: same revision and conflict checks, same conflict state.
         const saved = await saveFirst();
         if (!saved.ok) { setResult({ tone: 'warning', text: saved.message }); return; }
         expectedRevision = saved.revision;
-      } else if (dirty) {
+      } else if (unsaved) {
         setResult({ tone: 'warning', text: 'Save or undo your changes first, then approve.' });
         return;
       }

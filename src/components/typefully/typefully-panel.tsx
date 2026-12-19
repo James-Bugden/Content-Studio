@@ -47,10 +47,9 @@ function when(iso: string | null): string {
 
 /** The draft in Typefully already reads exactly like this post, so there is nothing to compare. */
 function textsMatch(c: CopyComparison): boolean {
-  const typefully = c.typefully.trim();
-  if (!typefully) return false;
-  const final = c.sheetFinal.trim();
-  return final ? final === typefully : c.sheetWorking.trim() === typefully;
+  // Exact, like the server: whitespace counts. Both the working copy and, when set, the final text must equal Typefully.
+  if (!c.typefully) return false;
+  return c.sheetWorking === c.typefully && (c.sheetFinal === '' || c.sheetFinal === c.typefully);
 }
 
 function percent(n: number): string {
@@ -208,6 +207,7 @@ export function TypefullyPanel({ initial, canEdit }: { initial: TypefullyDetailV
       {panel.kind === 'linked' && textsMatch(panel.comparison) && !panel.platformMismatch ? (
         <p className="text-sm" data-typefully-match>
           <span aria-hidden="true" className="font-semibold text-green">✓ </span>Linked. Typefully matches this post.
+          <span className="text-ink-soft"> {panel.draft.status} in Typefully.</span>
           {panel.draft.scheduledAt ? <span className="text-ink-soft"> Planned for {when(panel.draft.scheduledAt)} Taipei.</span> : null}
         </p>
       ) : null}

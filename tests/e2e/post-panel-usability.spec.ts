@@ -38,9 +38,9 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 
         expect(other.y + other.height).toBeLessThanOrEqual(viewport.height);
       }
       // Delete is a small text link at the very end, away from Approve.
-      const deleteLink = dialog(page).getByRole('button', { name: 'Delete post' });
-      if (await deleteLink.count()) expect((await deleteLink.boundingBox())!.y).toBeGreaterThan(box.y + 400);
+
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await page.locator('[data-panel-body]').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     });
 
     test('UX-PANEL-6: nothing overlaps after scheduling and the page does not scroll sideways', async ({ page }) => {
@@ -54,6 +54,7 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 
       const [tf, tabs] = await Promise.all([typefully.boundingBox(), panel.getByRole('tablist').boundingBox()]);
       expect(tf!.y + tf!.height).toBeLessThanOrEqual(tabs!.y + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await page.locator('[data-panel-body]').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     });
 
     test('UX-PANEL-5: no "Sheet", field name or ID in the panel, schedule step or Typefully block', async ({ page }) => {
@@ -207,12 +208,6 @@ test('item 4: AI results stay after an edit and say they are out of date', async
 test('item 10: Delete keeps its confirmation, and Approve asks for none', async ({ page }) => {
   await page.goto(`/review?post=${REVIEW_POST}`);
   const panel = dialog(page);
-  const del = panel.getByRole('button', { name: 'Delete post' });
-  if (await del.count()) {
-    await del.click();
-    await expect(panel.getByRole('group', { name: 'Confirm delete' })).toBeVisible();
-    await panel.getByRole('button', { name: 'Cancel' }).click();
-  }
   await panel.getByRole('button', { name: 'Approve only' }).click();
   await expect(panel.getByText(/Approved\./).first()).toBeVisible();
 });
@@ -222,4 +217,38 @@ test('UX-PANEL-6: the panel has no axe violations', async ({ page }) => {
   await expect(dialog(page).getByRole('button', { name: 'Approve and queue' })).toBeVisible();
   const results = await scanAxe(page);
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});
+
+test('item 2 and 10: Delete is a small link at the bottom, away from Approve, and keeps its confirmation (database store only)', async ({ page }) => {
+  test.skip(process.env.CS_E2E_CONTENT_STORE !== 'db', 'Delete exists only in the database store; the default fake store has no delete.');
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const panel = dialog(page);
+  const approve = (await panel.getByRole('button', { name: 'Approve and queue' }).boundingBox())!;
+  const del = panel.getByRole('button', { name: 'Delete post' });
+  await expect(del).toHaveClass(/underline/);
+  expect((await del.boundingBox())!.y).toBeGreaterThan(approve.y + 400);
+  await del.click();
+  await expect(panel.getByRole('group', { name: 'Confirm delete' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(panel.getByRole('group', { name: 'Confirm delete' })).toHaveCount(0);
+});
+
+test('a changed hook moves the row revision, and Approve still works afterwards', async ({ page }) => {
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const panel = dialog(page);
+  await panel.getByLabel('Chosen hook').fill('A different synthetic hook');
+  await panel.getByRole('button', { name: 'Save hook' }).click();
+  await expect(panel.getByText('Saved', { exact: true }).first()).toBeVisible();
+  await panel.getByRole('button', { name: 'Approve and queue' }).click();
+  await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
+});
+
+test('findings from Check with AI open More checks so they are not hidden', async ({ page }) => {
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const panel = dialog(page);
+  const box = panel.getByLabel(/Post copy/);
+  await box.fill('We organize the color of the offer.');
+  await panel.getByRole('button', { name: /Check with AI/ }).click();
+  await expect(panel.locator('[data-qa-chips]')).toBeVisible();
+  expect(await panel.locator('details[data-more-checks]').evaluate((el: HTMLDetailsElement) => el.open)).toBe(true);
 });
