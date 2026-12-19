@@ -61,3 +61,35 @@ retrieval, owner auth and CSRF, cap update retries/stale views, month boundaries
 multi-process admission and private responses. Verification: T0 unit/PGlite/RLS,
 typecheck/lint, T1 synthetic AI-button journeys at 375 and 1280, T2 responsive
 visual/accessibility review. No native hardware behavior changes require T4.
+
+## Choosing the Claude model (CS-095 / #253)
+
+The owner picks the model in the labelled **Model** dropdown on `/ai-usage` (cheapest first, with
+prices per million tokens): Claude Haiku 5.5 (`claude-haiku-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`),
+Opus 5.5 (`claude-opus-5-5`) and Fable 5.2 (`claude-fable-5-2`). Ids are exact, with no date suffix.
+The account menu meter shows the selected model's name. The list lives in `AI_MODELS`
+(`src/domain/ai-usage.ts`) and is repeated in the SQL function; a model is added to both only after
+`tests/unit/ai/model-compat.test.ts` proves every request shape of both providers is valid for it.
+
+- Storage: nullable `model` and `model_version` columns on the budget singleton, a small operations
+  table, and the RPC `content_studio_ai_model` (`20261219000100_ai_model_choice.sql`, idempotent,
+  additive, RLS on, service role only). **This build does not apply it.** Apply it after merge.
+- Applies to the next call, no redeploy: Content (`AnthropicAiGateway`) and Replies
+  (`createSelectedGenerator`) read the stored choice per call. Embeddings are unaffected.
+- With nothing stored, an unlisted stored value, or the column/function missing or failing, the app uses
+  `AI_MODEL` or the code default exactly as before. Merging before the migration is safe; the dropdown
+  is then disabled with the reason. It is also disabled when AI is not configured.
+- Mutation: `PATCH /api/ai-usage/model`, owner-only, same-origin, listed id only, operation id
+  (idempotent; a different body under the same id is a conflict), expected `model_version`
+  (stale returns `STALE_READ` and the page shows the current model), hashed actor in the operations table.
+  The model version is separate from the cap version, so editing one never makes the other stale.
+- Ledger: records the model the provider returned. Rates added: Haiku 5.5 US$0.10/0.50 (US$0.50/2.50
+  above 100K prompt tokens; reservations always use the higher rate) and Fable 5.2 US$8/40. Admission
+  prices the model chosen for that call, so a change cannot bypass or misprice the cap. Unknown models
+  are still refused.
+- Request shapes (all four models): no forced `tool_choice`, no `thinking: disabled`, no
+  `budget_tokens`, no `temperature`/`top_p`/`top_k`, no assistant prefill, explicit
+  `output_config.effort` per feature, refusal checked before content.
+
+Acceptance: AI-MODEL-1 to AI-MODEL-6 (`docs/testing/acceptance-ids.json`). After merge: apply the
+migration, then one real call per model checked in the ledger (not done in CI; no live calls).

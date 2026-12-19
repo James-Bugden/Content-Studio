@@ -1,6 +1,6 @@
 import 'server-only';
 import type { AiUsageRepository } from '@/application/ai-usage';
-import { aiCapSchema, aiCallSchema, aiMonth, type AiCall, type AiCapChange } from '@/domain/ai-usage';
+import { aiCapSchema, aiCallSchema, aiModelChangeSchema, aiMonth, type AiCall, type AiCapChange, type AiModelChange, type AiModelSetting } from '@/domain/ai-usage';
 import { AppError } from '@/domain/errors';
 
 export class FakeAiUsageRepository implements AiUsageRepository {
@@ -8,6 +8,11 @@ export class FakeAiUsageRepository implements AiUsageRepository {
   private capMicros = 20_000_000;
   private version = 1;
   private readonly changes = new Map<string, string>();
+  private modelId: string | null = null;
+  private modelVersion = 1;
+  private readonly modelChanges = new Map<string, string>();
+  /** Tests: simulate the migration not being applied. */
+  modelAvailable = true;
   constructor(private readonly now: () => Date = () => new Date()) {}
   async summary() {
     const period = aiMonth(this.now());
@@ -40,5 +45,20 @@ export class FakeAiUsageRepository implements AiUsageRepository {
     if (change.expectedVersion !== this.version) throw new AppError('STALE_READ');
     this.capMicros = change.capMicros; this.version++;
     this.changes.set(change.operationId, payload);
+  }
+  async model(): Promise<AiModelSetting> {
+    if (!this.modelAvailable) throw new AppError('PROVIDER_UNAVAILABLE', { provider: 'db' });
+    return { model: this.modelId, version: this.modelVersion };
+  }
+  async setModel(change: AiModelChange) {
+    if (!this.modelAvailable) throw new AppError('PROVIDER_UNAVAILABLE', { provider: 'db' });
+    aiModelChangeSchema.parse({ operationId: change.operationId, expectedVersion: change.expectedVersion, model: change.model });
+    const payload = JSON.stringify(change);
+    const old = this.modelChanges.get(change.operationId);
+    if (old === payload) return;
+    if (old) throw new AppError('CONFLICT');
+    if (change.expectedVersion !== this.modelVersion) throw new AppError('STALE_READ');
+    this.modelId = change.model; this.modelVersion++;
+    this.modelChanges.set(change.operationId, payload);
   }
 }

@@ -533,5 +533,35 @@
   "issue": 12,
   "cs": "CS-011",
   "text": "Chinese QA approval is explicit; failure leaves manual editing/copy recovery usable."
+ },
+ "AI-MODEL-1": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "the owner changes the model on /ai-usage at 375 and 1280 widths; the next Content and Replies AI call uses it; the account menu shows it."
+ },
+ "AI-MODEL-2": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "stale version returns a conflict and the UI shows the current value; repeated identical request is idempotent; an id outside the list is refused."
+ },
+ "AI-MODEL-3": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "missing setting or missing schema falls back to AI_MODEL or the default; proven by unit or PGlite test."
+ },
+ "AI-MODEL-4": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "request shapes for all four models pass the compatibility checks (no forced tool_choice, no disabled thinking, no budget_tokens or sampling parameters, no prefill, explicit effort, refusal handled first)."
+ },
+ "AI-MODEL-5": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "rates exist for all four models; an unknown model is still refused."
+ },
+ "AI-MODEL-6": {
+  "issue": 253,
+  "cs": "CS-095",
+  "text": "the dropdown is a native labelled control, keyboard and screen-reader usable, axe clean."
  }
 }

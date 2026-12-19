@@ -3,7 +3,7 @@ import { jsonResponse, readJson } from '@/replies/lib/server/http';
 import { getStore } from '@/replies/lib/server/get-store';
 import { AppError } from '@/replies/lib/contracts/errors';
 import { meaningRequestSchema, type MeaningResponse } from '@/replies/lib/contracts/api';
-import { createGenerator } from '@/replies/lib/ai';
+import { createSelectedGenerator } from '@/replies/lib/ai/selected';
 import { assembleTranslationInstruction, parseTranslationOutput } from '@/replies/lib/ai/tasks';
 import { contentHash } from '@/replies/lib/contracts/text';
 import { GENERATION } from '@/replies/lib/contracts/limits';
@@ -44,7 +44,7 @@ export const POST = ownerRoute(async (request, { session }) => {
     throw new AppError('version_conflict', 'Your reply changed. Refresh the English meaning.');
   }
 
-  const generator = createGenerator();
+  const generator = await createSelectedGenerator();
   if (!generator) {
     throw new AppError('not_configured', 'Translation is not set up yet. Your reply is unchanged.');
   }

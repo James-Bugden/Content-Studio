@@ -66,7 +66,7 @@ export type Services = {
 export function createAiGateway(env: ReturnType<typeof serverEnv>, usage?: AiUsageService): AiGateway {
   if (env.CS_DATA_MODE === 'fake') return new FakeAiGateway(usage);
   if (env.AI_PROVIDER === 'anthropic' && env.AI_API_KEY) {
-    return new AnthropicAiGateway({ apiKey: env.AI_API_KEY, ...(env.AI_MODEL ? { model: env.AI_MODEL } : {}), ...(usage ? { usage } : {}) });
+    return new AnthropicAiGateway({ apiKey: env.AI_API_KEY, ...(env.AI_MODEL ? { model: env.AI_MODEL } : {}), ...(usage ? { usage, selectModel: () => usage.selectedModel() } : {}) });
   }
   return new UnconfiguredAiGateway();
 }

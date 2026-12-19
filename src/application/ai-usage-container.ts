@@ -22,5 +22,7 @@ function liveRepository() {
     begin: (...args: Parameters<SupabaseAiUsageRepository['begin']>) => repository().begin(...args),
     finish: (...args: Parameters<SupabaseAiUsageRepository['finish']>) => repository().finish(...args),
     setCap: (...args: Parameters<SupabaseAiUsageRepository['setCap']>) => repository().setCap(...args),
+    model: () => repository().model(),
+    setModel: (...args: Parameters<SupabaseAiUsageRepository['setModel']>) => repository().setModel(...args),
   };
 }

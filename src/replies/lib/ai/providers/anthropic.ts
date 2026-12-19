@@ -1,4 +1,4 @@
-import { ProviderError, type GenerationAttempt, type ReplyGenerator } from '../types';
+import { ProviderError, type GenerationAttempt, type GenerationTask, type ReplyGenerator } from '../types';
 
 /**
  * The Anthropic adapter (C08).
@@ -27,10 +27,15 @@ interface AnthropicContentBlock {
 }
 
 interface AnthropicResponse {
+  stop_reason?: string | null;
   content?: AnthropicContentBlock[];
   usage?: { input_tokens?: number; output_tokens?: number };
   model?: string;
 }
+
+/** Set per feature, never left to the model default (it differs: Opus 5.5 and Haiku 5.5 default to medium). */
+const EFFORT: Record<GenerationTask, 'low' | 'medium' | 'high'> = { ideas: 'medium', rewrite: 'medium', translation: 'medium' };
+export function effortFor(task: GenerationTask | undefined): 'low' | 'medium' | 'high' { return EFFORT[task ?? 'ideas']; }
 
 function retryAfterFrom(response: Response): number | undefined {
   const header = response.headers.get('retry-after');
@@ -66,6 +71,10 @@ export function createAnthropicGenerator(config: {
           body: JSON.stringify({
             model: config.model,
             max_tokens: options.maxOutputTokens,
+            // CS-095: depth is set with effort, explicitly per feature. No forced tool_choice,
+            // thinking override, budget_tokens, sampling parameters or assistant prefill:
+            // Opus 5.5, Sonnet 5.5 and Fable 5.2 reject them with 400.
+            output_config: { effort: effortFor(options.task) },
             system: instruction,
             messages: [{ role: 'user', content: userContent }],
           }),
@@ -94,6 +103,11 @@ export function createAnthropicGenerator(config: {
         parsed = (await response.json()) as AnthropicResponse;
       } catch {
         throw new ProviderError('invalid_response', 'The provider returned something that was not JSON.');
+      }
+
+      // A refusal is checked before any content is read.
+      if (parsed.stop_reason === 'refusal') {
+        throw new ProviderError('invalid_response', 'The provider declined the request.');
       }
 
       const text = (parsed.content ?? [])
