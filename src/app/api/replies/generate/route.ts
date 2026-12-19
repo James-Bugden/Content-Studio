@@ -3,7 +3,7 @@ import { jsonResponse, readJson } from '@/replies/lib/server/http';
 import { getStore } from '@/replies/lib/server/get-store';
 import { AppError } from '@/replies/lib/contracts/errors';
 import { generateRequestSchema, type GenerateResponse } from '@/replies/lib/contracts/api';
-import { createGenerator } from '@/replies/lib/ai';
+import { createSelectedGenerator } from '@/replies/lib/ai/selected';
 import { errorCodeForOutcome, generateIdeas } from '@/replies/lib/ai/generator';
 import { assemblePrompt } from '@/replies/lib/ai/prompts/assemble';
 
@@ -29,7 +29,7 @@ export const POST = ownerRoute(async (request, { session }) => {
     throw new AppError('version_conflict', 'The post changed. Get reply ideas again.');
   }
 
-  const generator = createGenerator();
+  const generator = await createSelectedGenerator();
   if (!generator) {
     // No provider is a supported state. Everything else on the screen still works,
     // so this is a 503 with a clear message rather than a fabricated success.

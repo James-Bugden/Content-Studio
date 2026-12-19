@@ -3,7 +3,7 @@ import { jsonResponse, readJson } from '@/replies/lib/server/http';
 import { getStore } from '@/replies/lib/server/get-store';
 import { AppError } from '@/replies/lib/contracts/errors';
 import { refineRequestSchema, type RefineResponse } from '@/replies/lib/contracts/api';
-import { createGenerator } from '@/replies/lib/ai';
+import { createSelectedGenerator } from '@/replies/lib/ai/selected';
 import {
   assembleRewriteInstruction,
   assembleRewriteUserContent,
@@ -83,7 +83,7 @@ export const POST = ownerRoute(async (request, { session }) => {
     throw new AppError('validation_failed', 'Those sources are not available.');
   }
 
-  const generator = createGenerator();
+  const generator = await createSelectedGenerator();
   if (!generator) {
     throw new AppError('not_configured', 'Rewrites are not set up yet. Your reply is unchanged.');
   }

@@ -30,7 +30,7 @@ export class FakeAiGateway implements AiGateway {
   private malformed = 0;
   private malformedServed = 0;
   /** Every request the fake received (system + messages), for prompt assertions in tests. */
-  readonly requests: { task: AiTaskName; system: string; messages: { role: string; content: string }[] }[] = [];
+  readonly requests: { task: AiTaskName; model: string; system: string; messages: { role: string; content: string }[] }[] = [];
 
   capability(): Capability {
     return { provider: 'ai', mode: 'fake', state: 'ready' };
@@ -114,14 +114,16 @@ export class FakeAiGateway implements AiGateway {
 
   async run<T, I>(task: AiTask<T, I>, input: I, opts: { signal?: AbortSignal } = {}): Promise<AiResult<T>> {
     const injected = this.failures.shift();
+    // CS-095: with a stored model choice the fake behaves like the live path: that id is requested, returned and priced.
+    const chosen = await this.usage?.selectedModel();
     const call: ModelCaller = async (req, signal) => {
-      this.requests.push({ task: task.name, system: req.system, messages: req.messages.map((m) => ({ ...m })) });
+      this.requests.push({ task: task.name, model: chosen ?? FAKE_MODEL, system: req.system, messages: req.messages.map((m) => ({ ...m })) });
       await this.wait(signal);
       if (injected) throw new AppError(injected, { provider: 'ai', injected: true });
       const text = this.malformed > 0 ? (this.malformed--, this.malformedOutput(task.name, input)) : JSON.stringify(this.generate(task.name, input));
-      return { stopReason: 'end_turn', text, model: FAKE_MODEL, inputTokens: Math.ceil(req.messages.reduce((n, m) => n + m.content.length, 0) / 4), outputTokens: Math.ceil(text.length / 4) };
+      return { stopReason: 'end_turn', text, model: chosen ?? FAKE_MODEL, inputTokens: Math.ceil(req.messages.reduce((n, m) => n + m.content.length, 0) / 4), outputTokens: Math.ceil(text.length / 4) };
     };
-    return runTask({ provider: 'fake', model: FAKE_MODEL }, task, input, call, opts, this.usage);
+    return runTask({ provider: 'fake', model: chosen ?? FAKE_MODEL }, task, input, call, opts, this.usage);
   }
 }
 

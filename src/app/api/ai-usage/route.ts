@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { aiModelView } from '@/application/ai-model';
 import { getAiUsage } from '@/application/ai-usage-container';
 import { aiCapSchema } from '@/domain/ai-usage';
 import { AppError } from '@/domain/errors';
@@ -7,7 +8,7 @@ import { errorResponse, json } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {
-  try { await requireActor('owner'); return json(await getAiUsage().summary()); }
+  try { await requireActor('owner'); const usage = getAiUsage(); return json({ ...await usage.summary(), model: await aiModelView(usage) }); }
   catch (error) { return errorResponse(error); }
 }
 export async function PATCH(request: Request) {
