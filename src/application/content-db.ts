@@ -50,6 +50,13 @@ export type ContentWriteResult = {
   revision: number | string | null; replayed?: boolean;
 };
 
+/** One request to create empty schedule slots (CS-102). Rows are the fixed slot shape only. */
+export type SlotCreate = {
+  operationId: string; patchHash: string; actorHash: string; from: string; to: string;
+  rows: import('@/domain/slot-pattern').NewSlotRow[];
+};
+export type SlotCreateResult = { ok: true; created: number; replayed: boolean } | { ok: false; code: 'CONFLICT' };
+
 export interface ContentDb {
   readonly mode: 'fake' | 'live';
   schemaVersion(): Promise<unknown>;
@@ -64,6 +71,8 @@ export interface ContentDb {
   writeThrough(write: ContentWrite): Promise<ContentWriteResult>;
   applyPatch(write: ContentWrite): Promise<ContentWriteResult>;
   insertQueueIdea(write: ContentWrite): Promise<ContentWriteResult>;
+  /** One transaction: creates the missing slots, skips existing Content IDs, one audit entry. */
+  createScheduleSlots(write: SlotCreate): Promise<SlotCreateResult>;
   /** Exact successful revision, recovered from before-images on durable replay. */
   mutationRow(kind: ContentTarget, id: string, version: string): Promise<ContentPostRow | ContentScheduleRow>;
 }

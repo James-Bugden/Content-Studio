@@ -136,7 +136,7 @@ export class ContentCutoverStore implements ContentBackupSource {
       if (key === 'capability') return () => ({ ...target.capability(), ...(this.blocking ? { state: 'read_only' as const } : {}) });
       if (typeof value !== 'function' || ['capability', 'mutationProvider', 'draftBodyAuthority', 'pendingRefresh'].includes(String(key))) return typeof value === 'function' ? value.bind(target) : value;
       return async (...args: unknown[]) => {
-        await this.assertGate(mode, ['updateLibrary', 'updateQueue', 'updateSchedule', 'createQueueIdea'].includes(String(key)));
+        await this.assertGate(mode, ['updateLibrary', 'updateQueue', 'updateSchedule', 'createQueueIdea', 'createScheduleSlots'].includes(String(key)));
         return value.apply(target, args);
       };
     } });

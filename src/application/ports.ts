@@ -28,6 +28,8 @@ export type QueueIdeaCreate = {
   draftContent: string;
 };
 
+export type SlotCreateRequest = { operationId: string; actor: Actor; from: string; to: string; rows: import('@/domain/slot-pattern').NewSlotRow[] };
+
 export interface ContentRepository {
   postProperties?(id: string): Promise<import('@/domain/post-versions').PostProperties>;
   updatePostProperties?(m: MutationEnvelope<{ libraryId: string }, import('@/domain/post-versions').PostPropertiesPatch>): Promise<MutationResult<import('@/domain/post-versions').PostProperties>>;
@@ -52,6 +54,8 @@ export interface ContentRepository {
   updateQueue(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>): Promise<MutationResult<LibraryRecord>>;
   /** Appends one idea to the existing Content Queue schema. Never adds or renames a Sheet column. */
   createQueueIdea(m: QueueIdeaCreate): Promise<MutationResult<LibraryRecord>>;
+  /** CS-102. Creates empty future slots in one transaction. Database store only. */
+  createScheduleSlots?(m: SlotCreateRequest): Promise<MutationResult<{ created: number; from: string; to: string }>>;
   /** Reads the derived Ready Queue tab. Never written. */
   listReadyQueue(): Promise<LibraryRecord[]>;
   listSchedule(): Promise<ScheduleRecord[]>;

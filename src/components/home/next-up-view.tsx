@@ -7,12 +7,14 @@ import { PostThumb } from '../panel/post-thumb';
 import { StepButton } from '../panel/step-button';
 import { ListPill, ListPlatform } from '../list-meta';
 import { ListSlotCard } from '../calendar/slot-card';
+import { AddSlots } from '../calendar/add-slots';
+import type { SlotPlan } from '@/domain/slot-pattern';
 import { sortByTime } from '@/domain/calendar';
 import styles from './next-up.module.css';
 
-export type NextUpViewProps = Pick<Board, 'today' | 'counts' | 'tasks' | 'posts'> & { slots?: Board['slots']; integrationStatus?: React.ReactNode; nowPage?: number; nextPage?: number };
+export type NextUpViewProps = Pick<Board, 'today' | 'counts' | 'tasks' | 'posts'> & { slots?: Board['slots']; slotPlan?: SlotPlan; integrationStatus?: React.ReactNode; nowPage?: number; nextPage?: number };
 
-export function NextUpView({ today, counts, tasks, posts, slots = [], integrationStatus, nowPage = 1, nextPage = 1 }: NextUpViewProps) {
+export function NextUpView({ today, counts, tasks, posts, slots = [], slotPlan, integrationStatus, nowPage = 1, nextPage = 1 }: NextUpViewProps) {
   const urgent = tasks.filter(t => t.step.urgency === 'now');
   const soon = tasks.filter(t => t.step.urgency === 'soon');
   const pageOf = (page: number, total: number) => Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / 12)));
@@ -33,6 +35,7 @@ export function NextUpView({ today, counts, tasks, posts, slots = [], integratio
     <>
       <PageHeader title="Next up" description={<time className="text-sm" dateTime={today}>{longDate(today)}</time>} />
       {integrationStatus}
+      {slotPlan?.low ? <div className="mb-4"><AddSlots plan={slotPlan} variant="prompt" /></div> : null}
       <section aria-labelledby="summary-h">
         <h2 id="summary-h" className="sr-only">Summary</h2>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">

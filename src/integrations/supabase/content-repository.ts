@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ContentDb, ContentPostRow, ContentScheduleRow, ContentTarget, ContentWrite } from '@/application/content-db';
-import type { ContentRepository, QueueIdeaCreate } from '@/application/ports';
+import type { ContentRepository, QueueIdeaCreate, SlotCreateRequest } from '@/application/ports';
 import { AppError, isAppError } from '@/domain/errors';
 import { fingerprintValues } from '@/domain/hash';
 import { cellText, toLibraryItem, toScheduledPost, type LibraryPatch, type SchedulePatch } from '@/domain/mapping';
@@ -200,6 +200,24 @@ export class SupabaseContentRepository implements ContentRepository {
   updateLibrary(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>) { return this.write<LibraryRecord>('library', m.target.libraryId, m); }
   updateQueue(m: MutationEnvelope<{ libraryId: string }, LibraryPatch>) { return this.write<LibraryRecord>('queue', m.target.libraryId, m); }
   updateSchedule(m: MutationEnvelope<{ contentId: string }, SchedulePatch>) { return this.write<ScheduleRecord>('schedule', m.target.contentId, m); }
+  /** CS-102: create empty schedule slots in one transaction. Owner only; the operation ID is the idempotency key. */
+  async createScheduleSlots(m: SlotCreateRequest): Promise<MutationResult<{ created: number; from: string; to: string }>> {
+    const step = 'create schedule slots';
+    const fail = (code: AppError['code'], details?: Record<string, unknown>) => this.fail<{ created: number; from: string; to: string }>(m.operationId, step, code, details);
+    if (m.actor.role !== 'owner') return fail('FORBIDDEN');
+    if (!operationIdSchema.safeParse(m.operationId).success) return fail('VALIDATION_FAILED', { reason: 'operation_id' });
+    if (this.revisionMode !== 'db') return fail('FORBIDDEN', { reason: 'read_only' });
+    try {
+      await this.schema();
+      const result = await this.db.createScheduleSlots({ operationId: m.operationId, actorHash: sha256(m.actor.sub),
+        patchHash: sha256(JSON.stringify(['create-slots', m.from, m.to])), from: m.from, to: m.to, rows: m.rows });
+      if (!result.ok) return fail('CONFLICT', { reason: 'operation_reused_with_different_request' });
+      return { ok: true, operationId: m.operationId, replayed: result.replayed, value: { created: result.created, from: m.from, to: m.to },
+        steps: [{ step, provider: 'db', status: result.created === 0 ? 'skipped_already_applied' : 'done' }] };
+    } catch (error) {
+      return fail(isAppError(error) ? error.code : 'PROVIDER_UNAVAILABLE');
+    }
+  }
   createQueueIdea(m: QueueIdeaCreate) {
     const fail = (code: AppError['code'], details?: Record<string, unknown>) => Promise.resolve(this.fail<LibraryRecord>(m.operationId, 'append queue idea', code, details));
     if (m.actor.role !== 'owner') return fail('FORBIDDEN');

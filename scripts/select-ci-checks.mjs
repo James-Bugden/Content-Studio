@@ -19,7 +19,7 @@ export const CORE = [SMOKE, 'shell.spec.ts', 'auth.spec.ts', 'home.spec.ts'];
 
 // These only run with a store setting; the default projects ignore them.
 export const DB_READ_ONLY = ['content-read-cutover.spec.ts'];
-export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts'];
+export const DB_WRITE_ONLY = ['content-write-cutover.spec.ts', 'future-slots.spec.ts'];
 // Run in the default projects and again against the database store (as nightly does).
 export const BOTH_STORES = ['markdown-authority.spec.ts', 'image-pipeline.spec.ts'];
 // Need their own servers or projects. Nightly only; the gate cannot run them.
@@ -45,6 +45,7 @@ export const RULES = [
   { re: /^src\/application\/(backlog|bank-images)/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
   { re: /^src\/domain\/backlog/, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
   { re: /^src\/app\/api\/backlog\//, specs: ['backlog.spec.ts', 'backlog-pagination.spec.ts', 'backlog-stale.spec.ts'] },
+  { re: /^src\/(domain\/slot-pattern|application\/slots|app\/api\/schedule\/slots|components\/calendar\/add-slots)/, specs: ['future-slots.spec.ts', 'calendar.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/(components\/calendar|domain\/calendar)/, specs: ['calendar.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/components\/home\//, specs: ['home.spec.ts', 'home-calendar-polish.spec.ts'] },
   { re: /^src\/app\/\(studio\)\/page\.tsx$/, specs: ['home.spec.ts', 'home-calendar-polish.spec.ts'] },

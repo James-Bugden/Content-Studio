@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), caps: vi.fn() }));
+const mocks = vi.hoisted(() => ({ load: vi.fn(), caps: vi.fn(), actor: vi.fn() }));
 vi.mock('@/application/board', () => ({ loadBoard: mocks.load }));
 vi.mock('@/application/container', () => ({ getServices: () => ({ repo: {} }) }));
 vi.mock('@/application/capabilities', () => ({ capabilities: mocks.caps }));
-vi.mock('@/lib/auth', () => ({ requireActor: vi.fn() }));
+vi.mock('@/lib/auth', () => ({ requireActor: mocks.actor }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 import NextUpPage from '@/app/(studio)/page';
 
+beforeEach(() => { mocks.actor.mockResolvedValue({ sub: 'synthetic-owner', role: 'owner' }); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it.each([false, true])('Next up explains limited integrations even when the board fails: %s', async (failed) => {
