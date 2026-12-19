@@ -19,7 +19,7 @@ test('item 7: Calendar and Next up do not show unfinished posts as done, and say
   await expect(page.getByTestId('status-legend').first()).toContainText('Scheduled: set to publish in Typefully');
   const planned = page.locator('[data-content-id][data-slot-state="unscheduled"]').filter({ visible: true });
   await expect(planned.first()).toBeVisible();
-  await expect(planned.first()).toContainText('Draft, not scheduled');
+  await expect(planned.first()).toContainText('Not scheduled');
   // "Planned" alone is gone; nothing unfinished reads as Ready.
   await expect(page.locator('[data-content-id]').filter({ visible: true, hasText: /\bPlanned\b/ })).toHaveCount(0);
   await expect(page.locator('[data-slot-state="scheduled"]').filter({ visible: true }).first()).toContainText('Scheduled');

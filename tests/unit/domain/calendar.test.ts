@@ -155,9 +155,9 @@ describe('slotStatus never relies on colour', () => {
   it.each([
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Published' }), '✓', 'Published'],
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Scheduled' }), '◐', 'Scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Typefully Draft' }), '◔', 'Draft, not scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }), '◔', 'Draft, not scheduled'],
-    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Ready' }), '○', 'Not in Typefully yet'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Typefully Draft' }), '◔', 'Not scheduled'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Planned' }), '◔', 'Not scheduled'],
+    [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'Ready' }), '○', 'Not in Typefully'],
     [filled('2026-10-01-MAIN-X', '08:00', { statusLabel: 'ZH Review' }), '◑', 'In review'],
     [slot({ contentId: '2026-10-01-2ND-X' }), '○', 'Open'],
     [slot({ contentId: '2026-10-01-2ND-TH', step: step('wait', 'later', 'Waiting for X') }), '·', 'Waiting for X'],

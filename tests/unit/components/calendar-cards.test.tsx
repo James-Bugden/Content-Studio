@@ -16,7 +16,7 @@ const slot: SlotSummary = {
   step: { kind: 'send_to_typefully', action: 'Send to Typefully', why: 'Ready to send.', urgency: 'soon' },
 };
 
-it.each([['Ready', 'Not in Typefully yet'], ['Planned', 'Draft, not scheduled'], ['Scheduled', 'Scheduled'], ['Published', 'Published']])('keeps %s explicit as "%s" rather than calling it in review', (statusLabel, words) => {
+it.each([['Ready', 'Not in Typefully'], ['Planned', 'Not scheduled'], ['Scheduled', 'Scheduled'], ['Published', 'Published']])('keeps %s explicit as "%s" rather than calling it in review', (statusLabel, words) => {
   render(<StatusLine slot={{ ...slot, statusLabel }} />);
   expect(screen.getByText(words)).toBeTruthy();
   expect(screen.queryByText('In review')).toBeNull();
