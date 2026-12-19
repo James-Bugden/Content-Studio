@@ -78,6 +78,9 @@ export type EditorModel = {
   pestoOptions: string[];
   /** Hook Alternatives cell, shown beside the chosen-hook field (CS-056). */
   hookAlternatives: string;
+  /** Template the current hook follows and its score, for the Hook section (CS-100). */
+  hookTemplate?: string;
+  hookScore?: number | null;
   markdown:
     | { state: 'ok'; body: string; sectionHash: string; fileRevision: string; modifiedTime: string; headingLine: string }
     | { state: 'unavailable'; reason: string; code: string };

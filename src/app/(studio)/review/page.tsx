@@ -97,6 +97,17 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   const nextLane = POSTS_LANES.find((l) => l !== state.lane && view.laneCounts[l] > 0);
   const navQuery = serializePostsUrl(state).toString();
   const rangeStart = (view.page - 1) * POSTS_PAGE_SIZE;
+  // What the post panel's queue column shows: this page, in the order of the table. Hook or first line only.
+  const queue = {
+    heading: POSTS_LANE_LABEL[state.lane],
+    source: sourceName === null ? null : sourceLabel(sourceName),
+    items: rows.map((r) => ({
+      id: r.openId,
+      title: r.hook || r.firstLine || r.openId,
+      platforms: r.versions.flatMap((v) => (v.platform ? [v.platform] : [])),
+      state: POSTS_LANE_LABEL[r.lane],
+    })),
+  };
 
   return (
     <>
@@ -154,7 +165,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
           ) : (
             <>
               <PostsTable rows={rows} lane={state.lane} grouped={state.group !== 'none'} groupTotals={view.groupTotals} canEdit={actor.role === 'owner'} pageOffset={rangeStart} />
-              <PostsNavigation ids={rows.map((r) => r.openId)} page={view.page} totalPages={view.totalPages} total={view.total} query={navQuery} />
+              <PostsNavigation ids={rows.map((r) => r.openId)} page={view.page} totalPages={view.totalPages} total={view.total} query={navQuery} queue={queue} />
               {view.totalPages > 1 ? (
                 <nav aria-label="Pages" className="flex items-center justify-between gap-2 text-sm">
                   {view.page > 1 ? <GuardedLink href={pageHref(view.page - 1)} className="inline-flex min-h-11 items-center underline">Previous page</GuardedLink> : <span />}

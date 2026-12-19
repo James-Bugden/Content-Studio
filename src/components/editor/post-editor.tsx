@@ -18,6 +18,7 @@ import type { MutationResult } from '@/domain/mutation';
 import { emptyHistory, mapOffset, pushHistory, redoHistory, undoHistory, type History, type Snapshot } from '@/domain/edit-history';
 import { placeHookInText } from '@/domain/hook-text';
 import { captureScroll } from './scroll-memory';
+import { platformLength, PLATFORM_LIMIT } from '@/domain/format';
 
 /**
  * Protected Post Editor (CS-008).
@@ -91,6 +92,8 @@ export type PostEditorProps = {
   onPendingHookChange?: (hook: string | null) => void;
   /** A save also wrote this hook. */
   onHookSaved?: (hook: string) => void;
+  /** Workspace layout (CS-100): numbered "2 Post copy" header with the saved state and per-platform lengths, AI check in the toolbar and its result line below the copy. */
+  workspace?: { toolbarRef: (element: HTMLDivElement | null) => void; resultLine: React.ReactNode };
 };
 
 /** Outcome of a save asked for by another control (approve): the revision to carry on from, or why nothing was saved. */
@@ -113,7 +116,7 @@ const subscribeHydration = () => () => {};
 const clientHydrated = () => true;
 const serverHydrated = () => false;
 
-export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapshot, onSaved, onSaveFailed, autoFocus = false, selection, saveAsControl, onSelectionChange, externalRevision, assist, handleRef, onPendingHookChange, onHookSaved }: PostEditorProps) {
+export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapshot, onSaved, onSaveFailed, autoFocus = false, selection, saveAsControl, onSelectionChange, externalRevision, assist, handleRef, onPendingHookChange, onHookSaved, workspace }: PostEditorProps) {
   // SSR copy is readable immediately, but input must wait until React owns the
   // textarea. Otherwise hydration can reset a selection during a fill/keystroke.
   const contentStore = model.contentProvider === 'db' ? 'database' as const : 'Content Studio' as const;
@@ -421,10 +424,24 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
   }
 
   return (
-    <section aria-labelledby={`${textId}-h`} className="flex flex-col gap-3">
-      <h2 id={`${textId}-h`} className="text-lg font-semibold">
-        Draft
-      </h2>
+    <section {...(workspace ? { 'aria-label': 'Post text' } : { 'aria-labelledby': `${textId}-h` })} className="flex flex-col gap-3">
+      {workspace ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id={`${textId}-h`} className="text-base font-semibold"><span aria-hidden="true" className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-white">2</span>Post copy</h2>
+          <p className="flex flex-wrap items-baseline gap-x-3 text-xs tabular-nums text-ink-soft" data-testid="copy-header-status">
+            <span aria-live="polite" className={dirty ? 'font-semibold text-ink' : ''}>{dirty ? 'Unsaved changes' : 'Saved'}</span>
+            {(['LinkedIn', 'Threads', 'X'] as const).map((platform) => {
+              const length = platformLength(text);
+              const limit = PLATFORM_LIMIT[platform]!;
+              return <span key={platform} data-count={platform} className={length > limit ? 'font-semibold text-block' : ''}>{platform} {length.toLocaleString('en-GB')}/{limit.toLocaleString('en-GB')}{length > limit ? ' over the limit' : ''}</span>;
+            })}
+          </p>
+        </div>
+      ) : (
+        <h2 id={`${textId}-h`} className="text-lg font-semibold">
+          Draft
+        </h2>
+      )}
 
       {restored !== null ? (
         <InlineResult tone="info">
@@ -461,10 +478,10 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
         </InlineResult>
       ) : null}
 
-      <label htmlFor={textId} className="text-sm font-medium">
+      <label htmlFor={textId} className={workspace ? 'sr-only' : 'text-sm font-medium'}>
         Post copy <span className="font-normal text-ink-soft">· English</span>
       </label>
-      {assist ? <div className="flex flex-col items-start gap-2">{assist}</div> : null}
+      {assist && !workspace ? <div className="flex flex-col items-start gap-2">{assist}</div> : null}
       <FormatToolbar
         textarea={textareaRef}
         text={text}
@@ -475,6 +492,8 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
         canRedo={canStep.redo}
         onUndo={() => travel('undo')}
         onRedo={() => travel('redo')}
+        hideCount={Boolean(workspace)}
+        trailingRef={workspace?.toolbarRef}
       />
       <textarea
         ref={textareaRef}
@@ -501,12 +520,13 @@ export function PostEditor({ model, canEdit, ns, value, onValueChange, onSnapsho
         readOnly={!canEdit || !hydrated}
         spellCheck
         lang="en-GB"
-        rows={12}
+        rows={workspace ? 6 : 12}
         className="copy w-full resize-y rounded-md border border-line bg-card p-4 font-sans text-base leading-[1.65]"
       />
-      <p className="text-xs text-ink-soft" aria-live="polite">
+      {workspace ? workspace.resultLine : null}
+      {workspace ? null : <p className="text-xs text-ink-soft" aria-live="polite">
         {dirty ? 'Unsaved changes' : 'Saved'}
-      </p>
+      </p>}
 
       {status.kind === 'saved' ? (
         <InlineResult tone="success">{model.contentProvider === 'db' ? (status.replayed ? 'Already saved in the database.' : 'Saved in the database. Drive export is queued.') : status.replayed ? `Already saved: the Markdown and ${storeName(contentStore)} both hold this text.` : `Saved to the master Markdown and ${contentStore === 'database' ? 'mirrored to the database' : 'Content Studio'}.`}</InlineResult>

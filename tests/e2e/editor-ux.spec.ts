@@ -62,14 +62,17 @@ test('Check with AI gives the English result, an image verdict and three hooks; 
   const panel = await openPanel(page, 'SYN-L005');
   const box = panel.getByLabel(/Post copy/);
   const button = panel.getByRole('button', { name: /Check with AI/ });
-  // Above the text box, on the left.
+  // CS-100: in the copy toolbar, above the text box.
   const buttonBox = (await button.boundingBox())!;
   const textBox = (await box.boundingBox())!;
   expect(buttonBox.y).toBeLessThan(textBox.y);
-  expect(buttonBox.x).toBeLessThanOrEqual(textBox.x + 24);
+  expect(await button.evaluate((el) => Boolean(el.closest('[role="toolbar"]')))).toBe(true);
   await button.click();
-  await expect(panel.locator('[data-image-verdict]')).toBeVisible();
+  // One line of chips; Details opens the full result (image verdict and hook options).
   await expect(panel.locator('[data-qa-chips]')).toBeVisible();
+  await expect(panel.locator('[data-image-chip]')).toBeVisible();
+  await panel.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect(panel.locator('[data-image-verdict]')).toBeVisible();
   const options = panel.getByRole('list', { name: 'Hook options' }).getByRole('listitem');
   await expect(options).toHaveCount(3);
   const hook = (await options.first().locator('p.copy').innerText()).trim();

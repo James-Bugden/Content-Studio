@@ -46,13 +46,14 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 
     test('UX-PANEL-6: nothing overlaps after scheduling and the page does not scroll sideways', async ({ page }) => {
       await page.goto(`/review?post=${READY_POST}`);
       const panel = dialog(page);
-      await panel.getByRole('button', { name: /^Schedule for Thu 1 Oct/ }).click();
+      await panel.getByRole('button', { name: /^Save slot Thu 1 Oct .* and create the Typefully draft$/ }).click();
       await expect(panel.getByText(/Scheduled for Thu 1 Oct, 21:00 \(LinkedIn\)/)).toBeVisible();
       const typefully = panel.getByTestId('scheduled-typefully');
       await expect(typefully).toBeVisible();
       await expect(typefully.locator('[data-typefully-state]')).toBeVisible();
-      const [tf, tabs] = await Promise.all([typefully.boundingBox(), panel.getByRole('tablist').boundingBox()]);
-      expect(tf!.y + tf!.height).toBeLessThanOrEqual(tabs!.y + 1);
+      // CS-100: the Typefully block sits above the work area, and the two never overlap.
+      const [tf, work] = await Promise.all([typefully.boundingBox(), panel.locator('[data-workspace]').boundingBox()]);
+      expect(tf!.y + tf!.height).toBeLessThanOrEqual(work!.y + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(await page.locator('[data-panel-body]').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     });
@@ -71,12 +72,11 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 
       await page.goto(`/review?post=${READY_POST}`);
       await expect(dialog(page).locator('[data-schedule-summary]')).toBeVisible();
       await check('schedule step');
-      await dialog(page).getByRole('button', { name: /^Schedule for Thu 1 Oct/ }).click();
+      await dialog(page).getByRole('button', { name: /^Save slot Thu 1 Oct .* and create the Typefully draft$/ }).click();
       const typefully = dialog(page).getByTestId('scheduled-typefully');
-      await expect(typefully.locator('[data-typefully-state]')).toBeVisible();
-      await check('after scheduling');
-      await dialog(page).getByRole('button', { name: /Create a planned draft in Typefully/ }).click();
+      // CS-100: one press writes the slot and creates the planned draft, so the draft is already linked.
       await expect(typefully.locator('[data-typefully-match]')).toContainText('Linked. Typefully matches this post.');
+      await check('after scheduling');
       await check('typefully linked');
       expect(await typefully.getByRole('region', { name: /working copy|final copy|current text/ }).count()).toBe(0);
     });
@@ -182,15 +182,18 @@ test('item 5: one Check with AI button; the other checks are in More checks, clo
   const more = panel.locator('details[data-more-checks]');
   await expect(more).toBeVisible();
   expect(await more.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  for (const name of ['Check English', 'Suggest three hooks', 'Check images']) {
+  for (const name of ['Check English', 'Check images']) {
     await expect(panel.getByRole('button', { name })).toBeHidden();
   }
+  // CS-100: hook suggestions live in the numbered Hook section, not under More checks.
+  await expect(panel.getByRole('button', { name: 'Suggest three more' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Suggest three hooks' })).toHaveCount(0);
   // One Image section and one Hook section on the path.
   await expect(panel.getByRole('heading', { name: 'Image', exact: true })).toHaveCount(1);
   await expect(panel.getByRole('heading', { name: 'Image check' })).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Hook', exact: true })).toHaveCount(1);
   await panel.getByText('More checks').click();
-  for (const name of ['Check English', 'Suggest three hooks', 'Check images']) {
+  for (const name of ['Check English', 'Check images']) {
     await expect(panel.getByRole('button', { name })).toBeVisible();
   }
   // Closing and reopening the panel starts closed again (state is not kept).
@@ -268,6 +271,9 @@ test('Check with AI records the image decision and Approve at the top then works
   const panel = dialog(page);
   await panel.getByRole('button', { name: /Check with AI/ }).click();
   await expect(panel.locator('[data-qa-chips]')).toBeVisible();
+  // CS-100: one line of chips; Details opens the full result.
+  await expect(panel.locator('[data-image-chip]').first()).toBeVisible();
+  await panel.getByRole('button', { name: 'Details', exact: true }).click();
   await expect(panel.locator('[data-image-verdict]').first()).toBeVisible();
   await panel.getByRole('button', { name: 'Approve and queue' }).click();
   await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();

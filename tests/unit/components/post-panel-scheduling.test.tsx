@@ -33,7 +33,7 @@ it('previews the first open slot automatically and only writes after explicit co
     return response(preview(slots[0]!.contentId));
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  const confirm = await screen.findByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00' });
+  const confirm = await screen.findByRole('button', { name: 'Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft' });
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
   // CS-096: slot, platform and first line instead of a row dump.
   expect(screen.queryByRole('list', { name: 'Cells to write' })).toBeNull();
@@ -59,17 +59,17 @@ it('a slow default preview cannot replace a later explicit slot choice', async (
   render(<PostPanel libraryId="SYN-L005" />);
   await waitFor(() => expect(firstStarted).toBe(true));
   fireEvent.click(screen.getByRole('button', { name: 'Fri 2 Oct \u00b7 21:00' }));
-  await screen.findByRole('button', { name: 'Schedule for Fri 2 Oct \u00b7 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Fri 2 Oct \u00b7 21:00 and create the Typefully draft' });
   await act(async () => { release(response(preview(slots[0]!.contentId))); });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Fri 2 Oct \u00b7 21:00' }).getAttribute('aria-pressed')).toBe('true'));
-  expect(screen.queryByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft' })).toBeNull();
 });
 
 it('does not offer confirm when no usable slot exists', async () => {
   const fetcher = vi.mocked(fetch).mockResolvedValue(response({ ok: true, data: { ...data, slotOptions: [] } }));
   render(<PostPanel libraryId="SYN-L005" />);
-  await screen.findByText('No open LinkedIn slots in the next three weeks.');
-  expect(screen.queryByRole('button', { name: /Schedule for/ })).toBeNull();
+  await screen.findByText(/No free LinkedIn slots in the next three weeks/);
+  expect(screen.queryByRole('button', { name: /Save slot/ })).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
@@ -80,18 +80,19 @@ it('uses the snapshot preview without another GET and retains an operation only 
     return response({ ok: true, data: { ...data, initialPreview: { ...preview(slots[0]!.contentId), scheduleRevision: revision } } });
   });
   const { rerender } = render(<PostPanel libraryId="SYN-L005" />);
-  const label = 'Schedule for Thu 1 Oct \u00b7 21:00';
+  const label = 'Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft';
   fireEvent.click(await screen.findByRole('button', { name: label }));
-  await screen.findByText(/Reload this page to see the new preview/);
+  await screen.findByText(/The latest version is loaded; check it and press the button again/);
   fireEvent.click(screen.getByRole('button', { name: label }));
   await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2));
   const writes = () => fetcher.mock.calls.filter(([, init]) => init?.method === 'POST').map(([, init]) => JSON.parse(String(init?.body)));
   expect(writes()[1].operationId).toBe(writes()[0].operationId);
-  expect(fetcher.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(1);
+  // One read for the panel, plus one reload after the refused press; the preview itself came from the snapshot.
+  expect(fetcher.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(2);
   // Reload the same slot from the panel read with a newer Schedule revision.
   revision = 'slot-rev-new';
   rerender(<PostPanel libraryId="SYN-L005-refreshed" />);
-  await waitFor(() => expect(screen.queryByText(/Reload this page to see the new preview/)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/The latest version is loaded; check it and press the button again/)).toBeNull());
   fireEvent.click(await screen.findByRole('button', { name: label }));
   await waitFor(() => expect(writes()).toHaveLength(3));
   expect(writes()[2].operationId).not.toBe(writes()[0].operationId);
@@ -105,13 +106,13 @@ it('tries the next default after a failed preview and keeps every selector avail
     return response(preview(slots[1]!.contentId));
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  await screen.findByRole('button', { name: 'Schedule for Fri 2 Oct \u00b7 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Fri 2 Oct \u00b7 21:00 and create the Typefully draft' });
   expect(screen.getByText('Thu 1 Oct \u00b7 21:00: This slot cannot be used.')).toBeTruthy();
   vi.mocked(fetch).mockResolvedValue(response({ ok: false }));
   fireEvent.click(screen.getByRole('button', { name: 'Thu 1 Oct \u00b7 21:00' }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Schedule for/ })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Save slot/ })).toBeNull());
   expect(screen.getByText('This slot cannot be used.').closest('.h-80')).toBeNull();
-  expect(screen.queryByRole('button', { name: /Schedule for/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Save slot/ })).toBeNull();
   expect((screen.getByRole('button', { name: 'Fri 2 Oct \u00b7 21:00' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
@@ -130,11 +131,11 @@ it('CS-059j: fallback names failed slot and clears after a new pick settles', as
     return response(preview(slots[1]!.contentId));
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  await screen.findByRole('button', { name: 'Schedule for Fri 2 Oct · 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Fri 2 Oct · 21:00 and create the Typefully draft' });
   expect(screen.getByText('Thu 1 Oct · 21:00: This slot cannot be used.')).toBeTruthy();
   refreshed = true;
   fireEvent.click(screen.getByRole('button', { name: 'Fri 2 Oct · 21:00' }));
-  await screen.findByRole('button', { name: 'Schedule for Fri 2 Oct · 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Fri 2 Oct · 21:00 and create the Typefully draft' });
   expect(screen.queryByText('Thu 1 Oct · 21:00: This slot cannot be used.')).toBeNull();
 });
 it('CS-059j: snapshot refresh clears fallback warning without a new pick', async () => {
@@ -147,10 +148,10 @@ it('CS-059j: snapshot refresh clears fallback warning without a new pick', async
     return response(preview(slots[1]!.contentId));
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  await screen.findByRole('button', { name: 'Schedule for Fri 2 Oct · 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Fri 2 Oct · 21:00 and create the Typefully draft' });
   expect(screen.getByText('Thu 1 Oct · 21:00: This slot cannot be used.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Reopen for review' }));
-  await screen.findByRole('button', { name: 'Schedule for Thu 1 Oct · 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Thu 1 Oct · 21:00 and create the Typefully draft' });
   expect(screen.queryByText('Thu 1 Oct · 21:00: This slot cannot be used.')).toBeNull();
 });
 
@@ -159,10 +160,11 @@ it('CS-059j: elapsed confirm keeps catalogue safety message and existing recover
     ? response({ ok: false, code: 'VALIDATION_FAILED', problems: ['This slot cannot be used.'], message: 'Some input was not valid. Nothing was changed.' })
     : response({ ok: true, data: { ...data, initialPreview: preview(slots[0]!.contentId) } }));
   render(<PostPanel libraryId="SYN-L005" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft' }));
   const error = await screen.findByText(/Some input was not valid. Nothing was changed./);
   expect(error.textContent).toContain('This slot cannot be used.');
   expect(error.textContent).toContain('Choose another slot.');
+  expect(error.textContent).toContain('This slot cannot be used.');
 });
 
 it('CS-059j: two failing fallback slots name the last failed slot rather than the first pick', async () => {
@@ -173,7 +175,7 @@ it('CS-059j: two failing fallback slots name the last failed slot rather than th
     return response(String(url).includes(third.contentId) ? preview(third.contentId) : { ok: false, problems: ['This slot cannot be used.'] });
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  await screen.findByRole('button', { name: 'Schedule for Sat 3 Oct \u00b7 21:00' });
+  await screen.findByRole('button', { name: 'Save slot Sat 3 Oct \u00b7 21:00 and create the Typefully draft' });
   expect(screen.getByText('Fri 2 Oct \u00b7 21:00: This slot cannot be used.')).toBeTruthy();
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/preview?')).map(([url]) => new URL(String(url), 'http://localhost').searchParams.get('contentId'))).toEqual(options.map(slot => slot.contentId));
   expect(screen.queryByText('Thu 1 Oct \u00b7 21:00: This slot cannot be used.')).toBeNull();
@@ -189,9 +191,9 @@ it('keeps the done message and moves the Next band on after the slot is written'
     return response(preview(slots[0]!.contentId));
   });
   render(<PostPanel libraryId="SYN-L005" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Schedule for Thu 1 Oct \u00b7 21:00' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft' }));
   await screen.findByText(/Scheduled for Thu 1 Oct, 21:00/);
   await waitFor(() => expect(screen.getByRole('region', { name: 'Next step' }).textContent).toMatch(/Send to Typefully/));
   expect(screen.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /^Schedule for/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Save slot/ })).toBeNull();
 });

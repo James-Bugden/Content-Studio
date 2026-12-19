@@ -14,6 +14,8 @@ export type BacklogResult = {
   groupTotals?: Record<string, number>;
 };
 
+export type QueueItem = { id: string; title: string; platforms: string[]; state: string };
+
 export type BacklogNavigation = {
   ids: string[];
   page: number;
@@ -23,6 +25,8 @@ export type BacklogNavigation = {
   /** Rows per page, for the "n of total" position. Defaults to the Backlog's page size. */
   pageSize?: number;
   privateSearch: boolean;
+  /** The posts on this page as the queue column shows them (CS-100). Titles are the hook or first line; no other copy. */
+  queue?: { heading: string; source: string | null; items: QueueItem[] };
   adjacent: (id: string, direction: -1 | 1) => Promise<{ id: string; page: number }>;
 };
 

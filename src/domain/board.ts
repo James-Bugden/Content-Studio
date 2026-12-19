@@ -72,6 +72,8 @@ export type PostPanelData = {
   summary: PostSummary;
   ns: string;
   canEdit: boolean;
+  /** The post's theme (Source Theme), shown in the panel header (CS-100). */
+  theme: string;
 };
 
 export type SlotPanelData = {

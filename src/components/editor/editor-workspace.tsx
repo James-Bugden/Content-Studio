@@ -39,10 +39,12 @@ export type WorkspaceControl = {
  * conflict behaviour; after a hook choice the whole editor reloads from the
  * authoritative model so the hook and the draft stay in step.
  */
-export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, autoFocus = false, reviewActions = false, inlineImage = false, onSaved, onSaveFailed, onReviewed, onChanged, controlRef, imageSection }: {
+export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = false, autoFocus = false, reviewActions = false, inlineImage = false, workspace = false, onSaved, onSaveFailed, onReviewed, onChanged, controlRef, imageSection }: {
   /** The hook, PESTO or another field changed the row, so the panel's own copy of its review state is stale. */
   onChanged?: () => void;
   inlineImage?: boolean;
+  /** The post panel's desktop workspace (CS-100): 1 Hook, 2 Post copy and the AI line on the left; preview, 3 Image and 4 Checks on the right. */
+  workspace?: boolean;
   controlRef?: React.Ref<WorkspaceControl>;
   /** The image check and sketch options; its check button is placed under More checks. */
   imageSection?: (slot: { checkHost: HTMLElement | null; decisionShown: boolean }) => React.ReactNode;
@@ -68,6 +70,8 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
   const [previewChinese, setPreviewChinese] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [checkHost, setCheckHost] = useState<HTMLElement | null>(null);
+  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
+  const [hookHost, setHookHost] = useState<HTMLElement | null>(null);
   const editorHandle = useRef<PostEditorHandle>(null);
   const [pendingHook, setPendingHook] = useState<string | null>(null);
   const [qaSeed, setQaSeed] = useState<QaSeed | null>(null);
@@ -152,6 +156,21 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
     }
   }
 
+  const aiAssist = <AiAssist libraryId={model.libraryId} text={text} canEdit={canEdit} decided={model.visual.trim() !== '' && model.visual !== 'Undecided'} dirty={snapshot.dirty} revision={snapshot.sheetRevision}
+    compact={workspace} buttonHost={toolbarHost} onDetails={showMoreChecks}
+    onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
+    onQaResult={(proposal) => { setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 })); if (proposal.findings.length > 0) setMoreOpen(true); }}
+    onDecided={(decision, revision) => {
+      editorHandle.current?.setRevision(revision);
+      // The decision clears the visual blocker at once; the server's gates then replace this guess.
+      setModel((m) => { const blockers = m.gates.blockers.filter((g) => g.code !== 'VISUAL_UNDECIDED'); return { ...m, visual: decision, gates: { ...m.gates, blockers, status: blockers.length === 0 && m.gates.status === 'blocked' ? 'ready' : m.gates.status } }; });
+      void refreshGates();
+      onChanged?.();
+    }}
+    onRevision={(revision) => { editorHandle.current?.setRevision(revision); onChanged?.(); }} />;
+
+  if (workspace) return workspaceLayout();
+
   return (
     <div className="flex flex-col gap-6">
       {reviewActions && canEdit ? (
@@ -196,17 +215,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
       <div className="grid min-w-0 gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         <div className="min-w-0">
           <PostEditor key={editorKey} externalRevision={reviewRevision} handleRef={editorHandle} onPendingHookChange={setPendingHook} onHookSaved={(hook) => setModel((m) => ({ ...m, sheet: { ...m.sheet, hook } }))}
-            assist={<AiAssist libraryId={model.libraryId} text={text} canEdit={canEdit} decided={model.visual.trim() !== '' && model.visual !== 'Undecided'} dirty={snapshot.dirty} revision={snapshot.sheetRevision}
-              onUseHook={(hook) => editorHandle.current?.applyHook(hook)}
-              onQaResult={(proposal) => { setQaSeed((s) => ({ proposal, nonce: (s?.nonce ?? 0) + 1 })); if (proposal.findings.length > 0) setMoreOpen(true); }}
-              onDecided={(decision, revision) => {
-                editorHandle.current?.setRevision(revision);
-                // The decision clears the visual blocker at once; the server's gates then replace this guess.
-                setModel((m) => { const blockers = m.gates.blockers.filter((g) => g.code !== 'VISUAL_UNDECIDED'); return { ...m, visual: decision, gates: { ...m.gates, blockers, status: blockers.length === 0 && m.gates.status === 'blocked' ? 'ready' : m.gates.status } }; });
-                void refreshGates();
-                onChanged?.();
-              }}
-              onRevision={(revision) => { editorHandle.current?.setRevision(revision); onChanged?.(); }} />}
+            assist={aiAssist}
             model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode || (autoFocus && editorKey === 0)}
             selection={model.contentProvider === 'db' ? selection : undefined}
             onSelectionChange={setSelection}
@@ -222,7 +231,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
       </div>
       {reloadFailed ? <InlineResult tone="warning">The change was saved, but the editor could not reload it. Reload the page to see the latest version.</InlineResult> : null}
       {inlineImage ? (
-        <section id="panel-image" aria-labelledby="panel-image-heading" className="min-w-0 space-y-3 rounded-lg border border-line bg-card p-3">
+        <section id="panel-image" aria-labelledby="panel-image-heading" className="min-w-0 space-y-2 rounded-lg border border-line bg-card p-2.5">
           <h3 id="panel-image-heading" className="font-semibold">Image</h3>
           {model.visualItem ? <PanelImage key={model.visualItem.revision} bare initial={model.visualItem} imageBrief={model.imageBrief} canEdit={canEdit} copyDirty={snapshot.dirty} onChanged={() => { void reload(!onReviewed); onReviewed?.('Image saved.'); }} /> : null}
           {imageSection?.({ checkHost, decisionShown: Boolean(model.visualItem) })}
@@ -261,8 +270,98 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
     </div>
   );
 
-  function hookPanel() {
+  function workspaceLayout() {
+    const chinese = selection.chinese;
+    const chineseState = !chinese ? 'Not made' : chinese.source === text ? 'Made from the current English' : 'Out of date: the English changed';
+    const hasOptions = Boolean(model.visualItem);
+    return (
+      <div className="grid min-w-0 gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_21rem] min-[1280px]:items-start" data-workspace>
+        <div className="flex min-w-0 flex-col gap-4">
+          <section aria-labelledby={`hook-h-${model.libraryId}`} className="flex flex-col gap-3 rounded-lg border border-line bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id={`hook-h-${model.libraryId}`} className="text-base font-semibold"><span aria-hidden="true" className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-white">1</span>Hook</h2>
+              <div ref={setHookHost} />
+            </div>
+            <HookChoice
+              bare
+              key={`hook:${model.sheet.revision}:${model.sheet.hook}`}
+              template={model.hookTemplate ?? ''}
+              score={model.hookScore ?? null}
+              pendingHook={pendingHook}
+              onUse={(hook) => editorHandle.current?.applyHook(hook)}
+              libraryId={model.libraryId}
+              contentStore={contentStore}
+              alternatives={model.hookAlternatives}
+              currentHook={model.sheet.hook}
+              revision={snapshot.sheetRevision}
+              canEdit={canEdit}
+              blockedReason={snapshot.dirty ? `Save the draft first; the hook saves to the same post.` : undefined}
+              onSaved={() => { void reload(!focusMode); onChanged?.(); if (focusMode) onSaved?.(); }}
+            />
+            {hookPanel(true, hookHost)}
+          </section>
+          <PostEditor key={editorKey} externalRevision={reviewRevision} handleRef={editorHandle} onPendingHookChange={setPendingHook} onHookSaved={(hook) => setModel((m) => ({ ...m, sheet: { ...m.sheet, hook } }))}
+            workspace={{ toolbarRef: setToolbarHost, resultLine: aiAssist }}
+            model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode || (autoFocus && editorKey === 0)}
+            selection={model.contentProvider === 'db' ? selection : undefined}
+            onSelectionChange={setSelection} />
+          {snapshot.mismatch ? <MismatchNotice contentStore={contentStore} sheetDraft={model.sheet.draft} canEdit={canEdit} onUseSheetVersion={() => editorHandle.current?.replaceText(model.sheet.draft)} /> : null}
+          {reloadFailed ? <InlineResult tone="warning">The change was saved, but the editor could not reload it. Reload the page to see the latest version.</InlineResult> : null}
+        </div>
+        <aside aria-label="Preview, image and checks" className="flex min-w-0 flex-col gap-3">
+          <section aria-label="Platform preview" className="min-w-0 rounded-lg border border-line bg-card p-2.5">
+            <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="Preview platform">
+              {SAVE_PLATFORMS.map(platform => <button key={platform} type="button" aria-label={`Preview ${platform}`} aria-pressed={previewPlatform === platform} onClick={() => setPreviewPlatform(platform)} className={`flex min-h-11 items-center gap-1.5 rounded-md border px-2 text-xs ${previewPlatform === platform ? 'border-ink bg-primary-soft font-semibold' : 'border-transparent text-ink-soft hover:border-line'}`}><PlatformLogo platform={platform} />{platform}</button>)}
+            </div>
+            {selection.chinese && selection.chinese.source === text ? <label className="mb-2 flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={previewChinese} onChange={e => setPreviewChinese(e.target.checked)} />Preview Chinese</label> : null}
+            <div className="max-h-28 overflow-y-auto" tabIndex={0} role="group" aria-label="Preview, scrolls">
+              <PlatformPreview key={previewPlatform} platform={previewPlatform} text={previewChinese && selection.chinese?.source === text ? selection.chinese.content : text} thumb={model.thumb ?? null} language={previewChinese && selection.chinese?.source === text ? 'zh-Hant-TW' : 'en-GB'} />
+            </div>
+          </section>
+          <section id="panel-image" aria-labelledby="panel-image-heading" className="min-w-0 space-y-2 rounded-lg border border-line bg-card p-2.5">
+            <h3 id="panel-image-heading" className="text-base font-semibold"><span aria-hidden="true" className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-white">3</span>Image</h3>
+            {model.visualItem ? <PanelImage key={model.visualItem.revision} bare workspace initial={model.visualItem} imageBrief={model.imageBrief} canEdit={canEdit} copyDirty={snapshot.dirty} onChanged={() => { void reload(!onReviewed); onReviewed?.('Image saved.'); }} /> : null}
+            {imageSection?.({ checkHost, decisionShown: hasOptions })}
+          </section>
+          <section aria-labelledby={`checks-h-${model.libraryId}`} className="min-w-0 space-y-2 rounded-lg border border-line bg-card p-2.5">
+            <h3 id={`checks-h-${model.libraryId}`} className="text-base font-semibold"><span aria-hidden="true" className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-white">4</span>Checks</h3>
+            {canEdit ? <ReviewChecks bare model={model} revision={snapshot.sheetRevision} disabled={snapshot.dirty} onSaved={() => { void reload(!onReviewed); onReviewed?.('QA decision saved.'); }} /> : null}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-ink-soft">Content type (PESTO)</span>
+              <LibraryPestoField
+                key={`${model.sheet.revision}:${model.pesto}`}
+                libraryId={model.libraryId}
+                value={model.pesto}
+                revision={snapshot.sheetRevision}
+                canEdit={canEdit && !snapshot.dirty}
+                suggestions={model.pestoOptions}
+                onSaved={() => { void reload(!focusMode); onChanged?.(); if (focusMode) onSaved?.(); }}
+              />
+              {canEdit && snapshot.dirty ? <span className="text-xs text-ink-soft">Save the draft first to change PESTO.</span> : null}
+            </div>
+            <p className="text-sm" data-testid="chinese-state"><span className="text-ink-soft">Chinese version: </span><strong>{chineseState}</strong></p>
+            {model.contentProvider === 'db' ? <details>
+              <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm underline">Save as and Chinese from English</summary>
+              <div className="mt-2"><SaveAs libraryId={model.libraryId} text={text} value={selection} onChange={setSelection} canEdit={canEdit} /></div>
+            </details> : null}
+          </section>
+          {model.contentProvider === 'db' && canEdit ? <DeletePost compact libraryId={model.libraryId} revision={snapshot.sheetRevision} disabled={snapshot.dirty} /> : null}
+        </aside>
+        <details data-more-checks open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)} className="rounded-lg border border-line bg-card p-3 min-[1280px]:col-span-2">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">More checks</summary>
+          <div className="mt-3 space-y-4" ref={aiRef}>
+            <QaPanel seed={qaSeed} libraryId={model.libraryId} text={text} canEdit={canEdit} onApply={(next) => editorHandle.current?.replaceText(next)} />
+            <div ref={setCheckHost} className="flex flex-wrap gap-2" />
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  function hookPanel(embedded = false, buttonHost: HTMLElement | null = null) {
     return <HookPanel
+        embedded={embedded}
+        buttonHost={buttonHost}
         contentStore={contentStore}
         libraryId={model.libraryId}
         platform={model.targetPlatform}

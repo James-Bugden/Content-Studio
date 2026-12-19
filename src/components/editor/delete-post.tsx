@@ -22,7 +22,7 @@ const shared = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-m
 const solid = `${shared} bg-block text-white hover:bg-block/90 active:bg-block/80`;
 const quiet = 'inline-flex min-h-11 items-center justify-center rounded-md border-2 border-line bg-card px-4 text-sm font-semibold hover:border-ink disabled:opacity-50';
 
-export function DeletePost({ libraryId, revision, disabled }: { libraryId: string; revision: string; disabled: boolean }) {
+export function DeletePost({ libraryId, revision, disabled, compact = false }: { libraryId: string; revision: string; disabled: boolean; /** The workspace's small link at the bottom of the right column. */ compact?: boolean }) {
   const router = useRouter();
   const { notifyAction, notify } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -69,7 +69,7 @@ export function DeletePost({ libraryId, revision, disabled }: { libraryId: strin
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-2 border-t border-line pt-3" data-delete-post>
+    <div className={compact ? 'flex flex-col gap-1' : 'mt-6 flex flex-col gap-2 border-t border-line pt-3'} data-delete-post>
       {confirming ? (
         <div role="group" aria-label="Confirm delete" className="flex flex-col gap-3 rounded-md border-2 border-block bg-block-soft p-3" onKeyDown={(e) => { if (e.key === 'Escape' && !busy) cancel(); }}>
           <p className="text-sm font-semibold">Delete this post? Scheduled copies and Typefully drafts are kept.</p>

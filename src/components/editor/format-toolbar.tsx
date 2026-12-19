@@ -22,6 +22,9 @@ type Props = {
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
+  /** Workspace layout: the length moves to the section header, and a host element holds the AI check button (CS-100). */
+  hideCount?: boolean;
+  trailingRef?: (element: HTMLDivElement | null) => void;
 };
 
 function lineRange(text: string, start: number, end: number): [number, number] {
@@ -30,7 +33,7 @@ function lineRange(text: string, start: number, end: number): [number, number] {
   return [start === end && start > 0 && text[start - 1] === '\n' ? start : s, nl === -1 ? text.length : nl];
 }
 
-export function FormatToolbar({ textarea, text, platform, disabled, onChange, canUndo = false, canRedo = false, onUndo, onRedo }: Props) {
+export function FormatToolbar({ textarea, text, platform, disabled, onChange, canUndo = false, canRedo = false, onUndo, onRedo, hideCount = false, trailingRef }: Props) {
   const [removed, setRemoved] = useState<number | null>(null);
   useEffect(() => {
     if (removed === null) return;
@@ -89,11 +92,12 @@ export function FormatToolbar({ textarea, text, platform, disabled, onChange, ca
           onChange(compact, { focus: true });
         }}>Fewer line breaks</button>
         {removed !== null ? <span role="status" className="text-sm">{removed} fewer line breaks</span> : null}
-        <span className="ml-auto text-xs tabular-nums text-ink-soft">
+        {trailingRef ? <div ref={trailingRef} className="ml-auto flex items-center gap-2" data-toolbar-trailing /> : null}
+        {hideCount ? null : <span className="ml-auto text-xs tabular-nums text-ink-soft">
           {length.toLocaleString('en-GB')}
           {limit ? ` / ${limit.toLocaleString('en-GB')}` : ''} characters
           {limit && length > limit ? <strong className="ml-1 text-block">Over the {platform} limit</strong> : null}
-        </span>
+        </span>}
       </div>
       {markdown.length > 0 ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm">

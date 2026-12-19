@@ -20,7 +20,7 @@ test('the post panel previews, approves and queues without leaving the page', as
   await expect(panel.getByRole('article', { name: 'Preview on LinkedIn' })).toContainText('The best candidates negotiate the scope first.');
   await panel.getByRole('button', { name: 'Approve and queue' }).click();
   await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
-  await expect(panel.getByText(/Next\s+Schedule/)).toBeVisible();
+  await expect(panel.getByTestId('next-slot')).toContainText(/The next free LinkedIn slot is/);
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(page).not.toHaveURL(/post=/);
 });
@@ -31,7 +31,7 @@ test('a Ready post can be scheduled from the panel', async ({ page }) => {
   // Preview and confirm are available without a slot-selection click.
   await expect(panel.getByRole('button', { name: 'Thu 1 Oct \u00b7 21:00', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-schedule-summary]')).toContainText('LinkedIn');
-  await panel.getByRole('button', { name: /Schedule for Thu 1 Oct \u00b7 21:00/ }).click();
+  await panel.getByRole('button', { name: /Save slot Thu 1 Oct \u00b7 21:00 and create the Typefully draft/ }).click();
   await expect(panel.getByText(/Scheduled for Thu 1 Oct, 21:00/)).toBeVisible();
 });
 

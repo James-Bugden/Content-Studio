@@ -21,7 +21,9 @@ type Extra = { optionId?: string; sketch?: string; renderBrief?: Record<string, 
  * option approves that sketch and renders the real image in one step (#248).
  * Posts checked before options existed keep the single-sketch controls.
  */
-export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, checkHost = null, decisionShown = false }: {
+export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, checkHost = null, decisionShown = false, collapsible = false }: {
+  /** The workspace's closed "Image sketches and check" section: it opens by itself once there are sketch options to act on (CS-100). */
+  collapsible?: boolean;
   /** The Image section already shows the decision and its reason above, so the verdict line is not repeated. */
   decisionShown?: boolean;
   libraryId: string; canEdit: boolean; dirty?: boolean;
@@ -37,6 +39,8 @@ export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, 
   const [message, setMessage] = useState('');
   const [noMore, setNoMore] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** The owner's own open or close; until then the section is open exactly when there is something to act on. */
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const operations = useRef(new Map<string, string>());
   const load = useCallback(async () => {
     const response = await fetch(`/api/images?id=${encodeURIComponent(libraryId)}`, { cache: 'no-store' }).catch(() => null);
@@ -156,7 +160,7 @@ export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, 
   const working = busy !== '';
   const Wrap = bare ? 'div' : 'section';
   const checkButton = <button className={buttonClass(options.length === 0 && !image?.sketch ? 'primary' : undefined)} disabled={working || dirty} onClick={() => void action('check')}>{options.length ? 'Check image again' : 'Check images'}</button>;
-  return <Wrap {...(bare ? { id: 'image-section' } : { id: 'image-section', 'aria-labelledby': 'image-section-heading' })} className={bare ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-lg border border-line bg-card p-3'}>
+  const content = <Wrap {...(bare ? { id: 'image-section' } : { id: 'image-section', 'aria-labelledby': 'image-section-heading' })} className={bare ? 'min-w-0 space-y-3' : 'min-w-0 space-y-3 rounded-lg border border-line bg-card p-3'}>
     {bare ? null : <h3 id="image-section-heading" className="font-semibold">Image check</h3>}
     {image ? <>
       {decisionShown ? null : image.decision === 'undecided' && !image.reason ? <p className="text-sm text-ink-soft">No image decision yet.</p>
@@ -204,4 +208,10 @@ export function ImageSection({ libraryId, canEdit, dirty = false, bare = false, 
     {dirty ? <p className="text-sm">Save or undo the draft before changing the image.</p> : null}
     <p aria-live="polite" className="text-sm">{busy && !message ? 'Working...' : message}</p>
   </Wrap>;
+  if (!collapsible) return content;
+  const sketchesOpen = userOpen ?? (options.length > 0 || Boolean(image?.sketch));
+  return <details open={sketchesOpen} onToggle={(e) => { if (e.currentTarget.open !== sketchesOpen) setUserOpen(e.currentTarget.open); }} data-sketches>
+    <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm underline">Image sketches and check</summary>
+    {content}
+  </details>;
 }
