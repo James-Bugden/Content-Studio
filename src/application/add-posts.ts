@@ -43,7 +43,6 @@ export function postProblems(posts: readonly ProposedPost[], platforms?: readonl
   return problems;
 }
 
-// Post copy limit after clean-up: the confirm step enforces the same limit.
 export const ADD_POSTS_TASK: AiTask<SplitOutput, SplitInput> = {
   name: 'add_posts',
   promptVersion: 'add_posts.v1',
@@ -77,6 +76,7 @@ export const ADD_POSTS_TASK: AiTask<SplitOutput, SplitInput> = {
     }),
   }),
   validate: (value, input) => [...postProblems(value.posts, input.platforms),
+    // Clean-up can lengthen a copy; the confirm step enforces the same limit.
     ...value.posts.flatMap((p, i) => p.copy.length > ADD_POSTS_MAX_COPY_CHARS ? [`posts.${i}.copy: too long`] : [])],
 };
 
