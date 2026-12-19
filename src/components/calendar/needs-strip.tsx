@@ -1,5 +1,5 @@
 import type { SlotSummary } from '@/domain/board';
-import { formatDayShort } from '@/domain/calendar';
+import { formatDayShort, needsSummary } from '@/domain/calendar';
 import { StepButton } from '../panel/step-button';
 import { InlineResult } from '../inline-result';
 import { ListPlatform } from '../list-meta';
@@ -21,15 +21,26 @@ function title(s: SlotSummary): string {
 export function NeedsStrip({ heading, emptyText, items }: { heading: string; emptyText: string; items: SlotSummary[] }) {
   const tasks = items.filter((s) => s.step.kind !== 'fill_slot');
   const fills = items.filter((s) => s.step.kind === 'fill_slot');
+  if (items.length === 0) {
+    return (
+      <section aria-label={heading} className="mb-3" data-testid="needs-strip">
+        <InlineResult tone="success">{emptyText}</InlineResult>
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby="needs-you" className="mb-6 rounded-lg border border-line bg-card p-4" data-testid="needs-strip">
-      <h2 id="needs-you" className="text-sm font-semibold">
-        {heading}
-      </h2>
-      {items.length === 0 ? (
-        <div className="mt-1"><InlineResult tone="success">{emptyText}</InlineResult></div>
-      ) : (
-        <ul className="mt-2 flex flex-col divide-y divide-line">
+    <section aria-label={heading} className="mb-3 rounded-lg border border-line bg-card px-4" data-testid="needs-strip">
+      <details className="group" data-testid="needs-details">
+        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="font-semibold">{heading}:</span> <span data-testid="needs-summary">{needsSummary(items)}</span>
+          </span>
+          <span className="font-semibold text-primary underline">
+            <span className="group-open:hidden">Show</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        <ul className="flex flex-col divide-y divide-line border-t border-line pb-2">
           {tasks.map((s) => {
             const urgent = s.step.urgency === 'now';
             return (
@@ -66,7 +77,7 @@ export function NeedsStrip({ heading, emptyText, items }: { heading: string; emp
             </li>
           ) : null}
         </ul>
-      )}
+      </details>
     </section>
   );
 }

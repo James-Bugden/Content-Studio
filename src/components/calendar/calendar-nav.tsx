@@ -2,7 +2,7 @@ import type { CalendarView } from '@/domain/calendar';
 import { GuardedLink } from '../guarded-link';
 
 /**
- * View switch (week, month, list) and Previous / Today / Next for the calendar.
+ * View switch (week, month, list; Week is desktop only) and Previous / Today / Next for the calendar.
  * State lives in the URL (`?view=`, `?week=`, `?month=`) so every view can be
  * linked and reloaded.
  */
@@ -22,8 +22,10 @@ function href(view: CalendarView, key: 'week' | 'month', value?: string): string
 
 const pill = 'inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm font-semibold';
 
-export function CalendarNav({ view, period, week, month }: { view: CalendarView; period: Period; week: string; month: string }) {
+export function CalendarNav({ view, period, week }: { view: CalendarView; period: Period; week: string }) {
   const key = period.unit;
+  // Below the desktop width Week renders the same list as List, so only List is offered there (CS-101).
+  const phoneWeek = view === 'week';
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
       <nav aria-label="Calendar view">
@@ -31,11 +33,11 @@ export function CalendarNav({ view, period, week, month }: { view: CalendarView;
           {VIEWS.map((v) => {
             const active = v.view === view;
             return (
-              <li key={v.view}>
+              <li key={v.view} className={v.view === 'week' ? 'hidden lg:block' : undefined}>
                 <GuardedLink
-                  href={v.view === 'month' ? href('month', 'month', month) : href(v.view, 'week', week)}
+                  href={v.view === 'month' ? href('month', 'month') : href(v.view, 'week', week)}
                   aria-current={active ? 'page' : undefined}
-                  className={`${pill} rounded-md ${active ? 'bg-card text-ink shadow-sm' : 'text-ink-soft hover:bg-card'}`}
+                  className={`${pill} rounded-md ${active ? 'bg-card text-ink shadow-sm' : phoneWeek && v.view === 'list' ? 'bg-card text-ink shadow-sm lg:bg-transparent lg:text-ink-soft lg:shadow-none' : 'text-ink-soft hover:bg-card'}`}
                 >
                   {v.label}
                 </GuardedLink>

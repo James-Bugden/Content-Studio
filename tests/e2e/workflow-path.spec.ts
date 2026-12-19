@@ -16,13 +16,13 @@ async function expectNoSidewaysScroll(page: Page) {
 
 test('item 7: Calendar and Next up do not show unfinished posts as done, and say what the words mean', async ({ page }) => {
   await page.goto('/schedule?week=2026-09-28');
-  await expect(page.getByTestId('status-legend').first()).toContainText('Scheduled: set to publish in Typefully');
-  const planned = page.locator('[data-content-id][data-slot-state="unscheduled"]').filter({ visible: true });
+  await expect(page.getByTestId('status-legend').first()).toContainText('In slot, not in Typefully');
+  const planned = page.locator('[data-content-id][data-slot-state="in_slot"]').filter({ visible: true });
   await expect(planned.first()).toBeVisible();
-  await expect(planned.first()).toContainText('Not scheduled');
+  await expect(planned.first()).toContainText('In slot, not in Typefully');
   // "Planned" alone is gone; nothing unfinished reads as Ready.
   await expect(page.locator('[data-content-id]').filter({ visible: true, hasText: /\bPlanned\b/ })).toHaveCount(0);
-  await expect(page.locator('[data-slot-state="scheduled"]').filter({ visible: true }).first()).toContainText('Scheduled');
+  await expect(page.locator('[data-slot-state="scheduled"]').filter({ visible: true }).first()).toContainText('Scheduled in Typefully');
   await expectNoSidewaysScroll(page);
   await page.goto('/');
   await expect(page.getByTestId('status-legend')).toBeVisible();

@@ -93,7 +93,7 @@ test.describe('in a browser in Los Angeles', () => {
     // The 08:00 Taipei post sits on Thursday 1 October (it is Wednesday afternoon in LA).
     const card = visibleDay(page, '2026-10-01').locator('[data-content-id="2026-10-01-MAIN-X"]');
     await expect(card.getByText('08:00')).toBeVisible();
-    await expect(card.getByText('✓ Published')).toBeVisible();
+    await expect(card.locator('[data-state-label="published"]')).toContainText('Published');
     await expect(visibleDay(page, '2026-09-30').locator('[data-content-id="2026-10-01-MAIN-X"]')).toHaveCount(0);
     // A stale Threads adaptation is a next step in words on a red-outlined button, never colour alone.
     await expect(visibleCard(page, '2026-10-02-MAIN-X')).toContainText('Update Chinese');

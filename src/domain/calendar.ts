@@ -172,37 +172,69 @@ export function dayWorthListing(slots: SlotSummary[]): boolean {
   return slots.some((s) => !s.empty || s.step.kind === 'fill_slot');
 }
 
-export type SlotLook = 'published' | 'scheduled' | 'unscheduled' | 'review' | 'open' | 'waiting' | 'missed' | 'problem';
-export type SlotStatus = { glyph: string; label: string; look: SlotLook };
-
 /** The one set of words for where a post is, used on Calendar and Next up. */
 export const STATUS_WORDS = { scheduled: 'Scheduled', draft: 'Not scheduled', notSent: 'Not in Typefully' } as const;
-export const STATUS_LEGEND = 'Scheduled: set to publish in Typefully. Not scheduled: in Typefully, not set to publish yet. Not in Typefully: approved, not sent.';
 
-/** Status in words with a glyph, so it never depends on colour (UX-07). */
-export function slotStatus(s: SlotSummary): SlotStatus {
-  if (s.step.kind === 'done' && s.step.action === 'Missed') return { glyph: '×', label: 'Missed', look: 'missed' };
+/**
+ * The four plain states of a slot (CS-101). One mapping from stored values, used by Week,
+ * Month, List and Next up "Coming up". Anything else the owner may need to know (in review,
+ * waiting for X, needs Chinese update, a Typefully error) is a note on the card, not a state.
+ */
+export const SLOT_STATES = ['empty', 'in_slot', 'scheduled', 'published'] as const;
+export type SlotState = (typeof SLOT_STATES)[number];
+
+/** Each mark differs in shape as well as colour: dashed ring, half ring, half disc, tick. */
+export const SLOT_STATE_META: Record<SlotState, { label: string; mark: string }> = {
+  empty: { label: 'Empty slot', mark: '○' },
+  in_slot: { label: 'In slot, not in Typefully', mark: '◔' },
+  scheduled: { label: 'Scheduled in Typefully', mark: '◐' },
+  published: { label: 'Published', mark: '✓' },
+};
+
+export function slotState(s: Pick<SlotSummary, 'empty' | 'statusLabel'>): SlotState {
+  if (s.empty) return 'empty';
+  if (s.statusLabel === 'Published') return 'published';
+  if (s.statusLabel === 'Scheduled') return 'scheduled';
+  return 'in_slot';
+}
+
+/**
+ * The secondary line on a card: a condition that is not one of the four states. Null when
+ * the state says it all.
+ */
+export function slotNote(s: SlotSummary): string | null {
   if (s.empty) {
-    if (s.step.kind === 'wait') return { glyph: '·', label: 'Waiting for X', look: 'waiting' };
-    return { glyph: '○', label: 'Open', look: 'open' };
+    if (s.step.kind === 'wait') return 'Waiting for X';
+    if (s.step.kind === 'done' && s.step.action === 'Missed') return 'Missed';
+    return null;
   }
   switch (s.statusLabel) {
     case 'Published':
-      return { glyph: '✓', label: 'Published', look: 'published' };
     case 'Scheduled':
-      return { glyph: '◐', label: 'Scheduled', look: 'scheduled' };
+    case 'Ready':
+      return null;
     case 'Planned':
     case 'Typefully Draft':
-      // In Typefully but not set to publish yet: must not read as finished.
-      return { glyph: '◔', label: STATUS_WORDS.draft, look: 'unscheduled' };
-    case 'Ready':
-      // Approved and in a slot, but nothing is in Typefully yet.
-      return { glyph: '○', label: STATUS_WORDS.notSent, look: 'unscheduled' };
+      return 'Saved as a Typefully draft, not set to publish yet';
     case 'Error':
-      return { glyph: '●', label: 'Typefully error', look: 'problem' };
+      return 'Typefully error';
     case 'Unrecognised':
-      return { glyph: '●', label: 'Needs a fix', look: 'problem' };
+      return 'Needs a fix';
     default:
-      return { glyph: '◑', label: 'In review', look: 'review' };
+      return 'In review';
   }
+}
+
+/** One short line for "Needs you this week": "2 Chinese versions to update, 5 empty slots". */
+export function needsSummary(items: SlotSummary[]): string {
+  const urgent = items.filter((s) => s.step.urgency === 'now').length;
+  const zh = items.filter((s) => ['update_chinese', 'translate', 'review_chinese'].includes(s.step.kind)).length;
+  const fills = items.filter((s) => s.step.kind === 'fill_slot').length;
+  const other = items.length - zh - fills;
+  const parts: string[] = [];
+  if (zh) parts.push(plural(zh, 'Chinese version to update', 'Chinese versions to update'));
+  if (other) parts.push(plural(other, 'post to finish', 'posts to finish'));
+  if (fills) parts.push(plural(fills, 'empty slot', 'empty slots'));
+  const text = parts.join(', ');
+  return urgent ? `${text} (${urgent} urgent)` : text;
 }
