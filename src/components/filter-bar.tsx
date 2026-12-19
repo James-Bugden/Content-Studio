@@ -43,13 +43,15 @@ export function nextFilterQuery(filters: FilterDef[], current: URLSearchParams, 
  * of "Label value" chips instead of a boxed grid of full-width selects. Labels
  * stay real <label> elements, and controls keep a 44px touch height on phones.
  */
-export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys: disclosureKeysProp = [], collapseAll = false, clearKeys = [], hideClear = false, announcement }: {
+export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys: disclosureKeysProp = [], collapseAll = false, pinnedKeys = [], clearKeys = [], hideClear = false, announcement }: {
   filters: FilterDef[];
   variant?: 'panel' | 'toolbar';
   /** Secondary controls share state, clear action and announcement with the chips. */
   disclosureKeys?: string[];
   /** CS-097: every filter sits behind one compact "Filters" button (count of active filters). */
   collapseAll?: boolean;
+  /** CS-098: filters that stay on the row even when `collapseAll` hides the rest (e.g. Source). */
+  pinnedKeys?: string[];
   /** Page-owned filters (e.g. lane) also reset through the unified clear action. */
   clearKeys?: string[];
   hideClear?: boolean;
@@ -59,7 +61,7 @@ export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys
   trailing?: React.ReactNode;
 }) {
   const toolbar = variant === 'toolbar';
-  const disclosureKeys = collapseAll ? filters.map((f) => f.key) : disclosureKeysProp;
+  const disclosureKeys = collapseAll ? filters.map((f) => f.key).filter((k) => !pinnedKeys.includes(k)) : disclosureKeysProp;
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
@@ -70,6 +72,8 @@ export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys
 
   const active = filters.filter((f) => sanitiseFilterValue(f, current.get(f.key)) !== '');
 
+  // Pinned filters show their own value, so the Filters button counts only the hidden ones.
+  const hiddenActive = active.filter((f) => !pinnedKeys.includes(f.key)).length;
   const hasActive = active.length > 0 || clearKeys.some(key => current.has(key));
 
   const go = (change: { key: string; value: string } | 'clear') => {
@@ -147,7 +151,7 @@ export function FilterBar({ filters, variant = 'panel', trailing, disclosureKeys
         <details className="group w-full min-[0px]:[&:not([open])]:w-auto">
           <summary className={`${buttonClass('secondary', 'sm')} inline-flex min-h-11 cursor-pointer list-none gap-1.5 marker:hidden md:min-h-9 [&::-webkit-details-marker]:hidden`}>
             <span aria-hidden="true" className="inline-block text-ink-soft transition-transform duration-150 group-open:rotate-90">▸</span>
-            Filters{active.length > 0 ? <span className="font-normal text-ink-soft">({active.length} on)</span> : null}
+            Filters{hiddenActive > 0 ? <span className="font-normal text-ink-soft">({hiddenActive} on)</span> : null}
           </summary>
           <div className="flex flex-wrap items-end gap-3 pt-3">{filters.filter((f) => disclosureKeys.includes(f.key)).map(control)}</div>
         </details>

@@ -89,7 +89,7 @@ export function LibraryBacklogTable({ rows, statuses = {}, compact = true, showH
   const groups = groupBacklogRows(rows, group, (r) => statuses[r.value.libraryId]?.label);
   const statusOf = (record: Row) => statuses[record.value.libraryId] ?? fallbackStatus(libraryBacklogStatus(record));
   return (
-    <div role="region" aria-label="Content Library posts" tabIndex={0} className="overflow-x-auto rounded-lg border border-line bg-card">
+    <div role="region" aria-label="Backlog posts" tabIndex={0} className="overflow-x-auto rounded-lg border border-line bg-card">
       {/* CS-054 widths: # fits four digits, Source and Hook Template read without
           clipping, and Hook Alternatives gets room for its formatted list. */}
       <table className={`hidden w-full table-fixed border-collapse text-left text-sm md:table ${showHooks ? 'min-w-[76rem]' : 'min-w-[60rem]'}`}>
@@ -105,7 +105,7 @@ export function LibraryBacklogTable({ rows, statuses = {}, compact = true, showH
               const active = column.sort !== undefined && column.sort === sort;
               const sortKey = column.sort;
               return <th key={column.label} scope="col" aria-sort={active ? (dir === 'desc' ? 'descending' : 'ascending') : undefined} className={`${cell} font-medium whitespace-nowrap ${column.className ?? ''}`}>
-                {sortKey && onSort ? <button type="button" onClick={() => onSort(sortKey)} title={`Sort by ${column.label === '#' ? 'Sheet order' : column.label}`}
+                {sortKey && onSort ? <button type="button" onClick={() => onSort(sortKey)} title={`Sort by ${column.label === '#' ? 'List order' : column.label}`}
                   className={`inline-flex min-h-8 items-center gap-1 rounded text-left font-medium hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active ? 'text-ink' : ''}`}>
                   {column.label}<span aria-hidden="true" className={active ? '' : 'opacity-30'}>{active && dir === 'desc' ? '↓' : '↑'}</span>
                 </button> : column.label || <span className="sr-only">Actions</span>}

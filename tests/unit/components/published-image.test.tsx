@@ -9,7 +9,7 @@ vi.mock('@/components/guarded-link', () => ({ GuardedLink: (props: AnchorHTMLAtt
 afterEach(cleanup);
 
 const row: PublishedRowView = {
-  contentId: '2026-10-01-MAIN-X', parentContentId: '', platform: 'X', platformRaw: 'X',
+  contentId: '2026-10-01-MAIN-X', hook: 'Synthetic hook line.', parentContentId: '', platform: 'X', platformRaw: 'X',
   typefullyStatus: 'Published', draftId: '', finalContent: 'Synthetic final copy.',
   visualVersion: '', imageSrc: '/api/schedule/2026-10-01-MAIN-X/asset', imageAlt: 'Synthetic saved image',
   publishedAt: '', publishedAtTaipei: null, postLink: '',

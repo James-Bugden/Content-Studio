@@ -13,6 +13,7 @@ import { ListPill, ListPlatform } from '../list-meta';
 const STATUS_TONE: Record<SlotLook, 'green' | 'attention' | 'block' | 'neutral'> = {
   published: 'green',
   scheduled: 'green',
+  unscheduled: 'attention',
   review: 'attention',
   open: 'neutral',
   waiting: 'attention',
@@ -26,10 +27,9 @@ export function hasStep(slot: SlotSummary): boolean {
 
 export function StatusLine({ slot }: { slot: SlotSummary }) {
   const st = slotStatus(slot);
-  const ready = !slot.empty && slot.statusLabel === 'Ready';
   return (
-    <ListPill tone={ready ? 'green' : STATUS_TONE[st.look]}>
-      <span aria-hidden="true">{ready ? '✓' : st.glyph}</span> {ready ? 'Ready' : st.label}
+    <ListPill tone={STATUS_TONE[st.look]}>
+      <span aria-hidden="true">{st.glyph}</span> {st.label}
     </ListPill>
   );
 }

@@ -174,7 +174,7 @@ test('CS-059c: Fix issues keeps health folded and the existing full-page fix act
 test('CS-059g: Posts announces results once and clears lane with every filter', async ({ page }) => {
   await page.goto('/review?lane=review&target=Threads');
   await expect(page).toHaveTitle('Posts | Content Studio');
-  const announcement = page.locator('[aria-live="polite"]').filter({ hasText: /None of the .* Library rows match these filters/ });
+  const announcement = page.locator('[aria-live="polite"]').filter({ hasText: /None of the .* posts match these filters/ });
   await expect(announcement).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Clear all filters', exact: true }).click();

@@ -7,6 +7,8 @@ import { AddSlots } from '@/components/calendar/add-slots';
 import { CalendarNav } from '@/components/calendar/calendar-nav';
 import { DayList } from '@/components/calendar/day-list';
 import { MonthGrid } from '@/components/calendar/month-grid';
+import { CalendarAutoSync } from '@/components/calendar/calendar-auto-sync';
+import { StatusLegend } from '@/components/calendar/status-legend';
 import { NeedsStrip } from '@/components/calendar/needs-strip';
 import { WeekGrid } from '@/components/calendar/week-grid';
 import type { Board } from '@/domain/board';
@@ -24,10 +26,18 @@ import {
 } from '@/domain/calendar';
 import { isAppError } from '@/domain/errors';
 import { addDays, weekStart } from '@/domain/schedule';
+import { calendarSyncCandidates } from '@/domain/published-sync';
+import { syncFreshness } from '@/domain/typefully-view';
+import { isTestMode } from '@/replies/lib/server/test-mode';
 import { requireActor } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Calendar | Content Studio' };
 export const dynamic = 'force-dynamic';
+
+/** Wall-clock time for sync freshness; read once per request. */
+function currentTime(): number {
+  return Date.now();
+}
 
 /**
  * Calendar (UX redesign). Week, month and list views over the board read model,
@@ -66,6 +76,16 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     );
   }
 
+  // Refresh Typefully status for the rows on screen (CS-098). Owner only; best effort, so a
+  // failed read here never breaks the page. Browser journeys count syncs by hand, as on Published.
+  let syncRows: ReturnType<typeof calendarSyncCandidates> = [];
+  if (actor.role === 'owner' && !isTestMode()) {
+    try {
+      const nowMs = currentTime();
+      syncRows = calendarSyncCandidates(await repo.listSchedule(), board.slots.filter((s) => !s.empty).map((s) => s.contentId), (cell) => syncFreshness(cell, nowMs).at);
+    } catch { syncRows = []; }
+  }
+
   const stripWeek = view === 'month' ? thisWeek : week;
   const isThisWeek = stripWeek === thisWeek;
   const needs = needsYou(stripBoard.slots, stripWeek, addDays(stripWeek, 6));
@@ -84,6 +104,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         items={needs}
       />
       <CalendarNav view={view} period={period} week={week} month={month} />
+      <StatusLegend className="mt-2" />
+      {syncRows.length > 0 ? <CalendarAutoSync rows={syncRows} /> : null}
       <div className="mt-4">
         {board.slots.length === 0 ? <StateView kind="empty" nextStep={null} /> : view === 'month' ? (
           <MonthGrid grid={grid} today={board.today} slots={board.slots} />

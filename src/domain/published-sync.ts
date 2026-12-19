@@ -8,6 +8,31 @@ export const ANALYTICS_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const MAX_ROWS_PER_VISIT = 20;
 export const SYNC_CONCURRENCY = 3;
 
+/** Rows the Calendar refreshes when it opens: in Typefully but not yet reported as published. */
+export const CALENDAR_SYNC_STATUSES = ['Planned', 'Scheduled'] as const;
+
+/**
+ * Calendar candidates (CS-098): only the rows shown on the page, in page order, with a
+ * Typefully draft and a Planned or Scheduled status. They go through `selectSyncJobs`,
+ * so the Published age limits, row cap and per-row attempt memory apply unchanged.
+ */
+export function calendarSyncCandidates(
+  records: readonly { revision: string; value: { contentId: string; typefullyDraftId: string; typefullyStatus: { ok: boolean; value?: unknown }; finalSyncedAt: string; analyticsSyncedAt: string } }[],
+  shownIds: readonly string[],
+  syncAt: (cell: string) => string | null,
+): SyncCandidate[] {
+  const byId = new Map(records.map((r) => [r.value.contentId, r]));
+  const out: SyncCandidate[] = [];
+  for (const id of shownIds) {
+    const r = byId.get(id);
+    if (!r) continue;
+    const st = r.value.typefullyStatus;
+    if (!st.ok || !(CALENDAR_SYNC_STATUSES as readonly unknown[]).includes(st.value)) continue;
+    out.push({ contentId: id, revision: r.revision, draftId: r.value.typefullyDraftId, status: String(st.value), finalSyncAt: syncAt(r.value.finalSyncedAt), analyticsSyncAt: null });
+  }
+  return out;
+}
+
 export type SyncAction = 'sync-final' | 'analytics';
 export type SyncCandidate = {
   contentId: string;

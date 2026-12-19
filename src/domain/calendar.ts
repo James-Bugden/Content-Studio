@@ -172,8 +172,12 @@ export function dayWorthListing(slots: SlotSummary[]): boolean {
   return slots.some((s) => !s.empty || s.step.kind === 'fill_slot');
 }
 
-export type SlotLook = 'published' | 'scheduled' | 'review' | 'open' | 'waiting' | 'missed' | 'problem';
+export type SlotLook = 'published' | 'scheduled' | 'unscheduled' | 'review' | 'open' | 'waiting' | 'missed' | 'problem';
 export type SlotStatus = { glyph: string; label: string; look: SlotLook };
+
+/** The one set of words for where a post is, used on Calendar and Next up. */
+export const STATUS_WORDS = { scheduled: 'Scheduled', draft: 'Not scheduled', notSent: 'Not in Typefully' } as const;
+export const STATUS_LEGEND = 'Scheduled: set to publish in Typefully. Not scheduled: in Typefully, not set to publish yet. Not in Typefully: approved, not sent.';
 
 /** Status in words with a glyph, so it never depends on colour (UX-07). */
 export function slotStatus(s: SlotSummary): SlotStatus {
@@ -189,11 +193,15 @@ export function slotStatus(s: SlotSummary): SlotStatus {
       return { glyph: '◐', label: 'Scheduled', look: 'scheduled' };
     case 'Planned':
     case 'Typefully Draft':
-      return { glyph: '◐', label: 'Planned', look: 'scheduled' };
+      // In Typefully but not set to publish yet: must not read as finished.
+      return { glyph: '◔', label: STATUS_WORDS.draft, look: 'unscheduled' };
+    case 'Ready':
+      // Approved and in a slot, but nothing is in Typefully yet.
+      return { glyph: '○', label: STATUS_WORDS.notSent, look: 'unscheduled' };
     case 'Error':
       return { glyph: '●', label: 'Typefully error', look: 'problem' };
     case 'Unrecognised':
-      return { glyph: '●', label: 'Check the Sheet', look: 'problem' };
+      return { glyph: '●', label: 'Needs a fix', look: 'problem' };
     default:
       return { glyph: '◑', label: 'In review', look: 'review' };
   }

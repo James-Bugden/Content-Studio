@@ -8,8 +8,9 @@ import { StepButton } from '../panel/step-button';
 import { ListPill, ListPlatform } from '../list-meta';
 import { ListSlotCard } from '../calendar/slot-card';
 import { AddSlots } from '../calendar/add-slots';
+import { StatusLegend } from '../calendar/status-legend';
 import type { SlotPlan } from '@/domain/slot-pattern';
-import { sortByTime } from '@/domain/calendar';
+import { STATUS_WORDS, sortByTime } from '@/domain/calendar';
 import styles from './next-up.module.css';
 
 export type NextUpViewProps = Pick<Board, 'today' | 'counts' | 'tasks' | 'posts'> & { slots?: Board['slots']; slotPlan?: SlotPlan; integrationStatus?: React.ReactNode; nowPage?: number; nextPage?: number };
@@ -75,6 +76,7 @@ export function NextUpView({ today, counts, tasks, posts, slots = [], slotPlan, 
             <p className="mb-1 text-xs text-ink-soft">{shortWhen({ isoDate: s.isoDate, time: s.time })}</p>
             <ListSlotCard slot={s} past={false} />
           </li>)}</ul> : <p className="rounded-lg border border-line bg-card p-4 text-sm text-ink-soft">No upcoming scheduled posts.</p>}
+          {upcoming.length ? <StatusLegend className="mt-2" /> : null}
         </section>
       </div>
     </>
@@ -104,13 +106,13 @@ function TaskGroups({ tasks, thumbs, statuses, primaryKey }: { tasks: Task[]; th
         const thumb = 'post' in t.target ? thumbs.get(t.target.post) : undefined;
         const ready = t.step.kind === 'schedule' || (t.step.kind === 'send_to_typefully' && t.step.action === 'Send to Typefully');
         const blocked = 'post' in t.target && statuses.get(t.target.post) === 'blocked';
-        const label = blocked ? 'Blocked' : ready ? 'Ready' : t.step.kind === 'fill_slot' ? 'Open slot' : t.step.kind === 'queue' ? 'To queue' : t.step.urgency === 'now' ? 'Needs action' : 'To review';
+        const label = blocked ? 'Blocked' : ready ? (t.step.kind === 'schedule' ? 'Not in a slot yet' : STATUS_WORDS.notSent) : t.step.kind === 'fill_slot' ? 'Open slot' : t.step.kind === 'queue' ? 'To queue' : t.step.urgency === 'now' ? 'Needs action' : 'To review';
         return <li key={t.key} data-task={t.key} className={styles.task}>
           <div className={styles.taskBody}>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
               <ListPlatform platform={t.platform} compact />
               <span className="text-xs text-ink-soft">{platformName(t.platform)}{t.when ? `, ${shortWhen(t.when)}` : ''}</span>
-              <ListPill tone={blocked ? 'block' : ready ? 'green' : 'attention'}>{label}</ListPill>
+              <ListPill tone={blocked ? 'block' : 'attention'}>{label}</ListPill>
             </div>
             <p className="line-clamp-2 text-sm font-semibold">{taskTitle(t)}</p>
             <p className="mt-1 line-clamp-2 text-xs text-ink-soft">{t.step.why}</p>

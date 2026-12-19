@@ -5,6 +5,7 @@ import { getServices } from '@/application/container';
 import { SLOW_CACHE_TTL_MS, startReconcile, type ReconcileReport, type ReconcileStart } from '@/application/reconcile';
 import { CapabilityBanner, ErrorState, PageHeader, StateView } from '@/components';
 import { ReconcileList } from '@/components/reconcile/reconcile-list';
+import { readableTitle } from '@/domain/display';
 import { isAppError } from '@/domain/errors';
 import { requireActor } from '@/lib/auth';
 import { summariseBacklogTimings } from '@/observability/alerts';
@@ -58,6 +59,12 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
     );
   }
   const checked = new Date(report.checkedAt).toLocaleString('en-GB', { timeZone: 'Asia/Taipei', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // Post titles for the import sections; a failed read only means sections show their ID.
+  let importTitles: Record<string, string> | null = null;
+  if (serverEnv().CS_CONTENT_STORE === 'db' && actor.role === 'owner') {
+    importTitles = {};
+    try { for (const row of await getServices().repo.listLibrary()) importTitles[row.value.libraryId] = row.value.currentHook.trim() || readableTitle(row.value.slug); } catch { /* IDs only */ }
+  }
   const parity = databaseOnly ? undefined : getServices().contentParity?.summary();
 
   return (
@@ -65,6 +72,8 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
       <PageHeader title="Fix issues" description={`Everything that disagrees between ${sources}, with the safe next step. Checked ${checked} (Taipei time).`} />
       <div className="mt-4 flex flex-col gap-6">
         <StatusBanner kind="capability"><CapabilityBanner capabilities={report.capabilities} /></StatusBanner>
+        {/* CS-098: the import is the first block of its own section, linked from Posts. */}
+        {importTitles ? <MarkdownImport titles={importTitles} /> : null}
         {report.alerts.length > 0 ? (
           <section aria-labelledby="alerts-h">
             <h2 id="alerts-h" className="text-lg font-semibold">
@@ -131,8 +140,6 @@ export default async function ReconcilePage({ searchParams }: { searchParams?: P
             {actor.role === 'owner' ? <ContentImportButton /> : null}
           </> : <p>Typed import and shadow comparison are inactive. No parity measurements recorded.</p>}
         </section>}
-
-        {serverEnv().CS_CONTENT_STORE === 'db' && actor.role === 'owner' ? <MarkdownImport /> : null}
 
         {/* CS-048: engineering diagnostics stay available but out of the way. */}
         <details className="rounded-lg border border-line bg-card px-4 py-2">

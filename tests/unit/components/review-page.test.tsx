@@ -14,7 +14,7 @@ it.each([0, 2])('CS-059g: unified result announcement at %s results', async tota
   render(await ReviewPage({ searchParams: Promise.resolve({ lane: 'review', target: 'Threads', layout: 'cards' }) }));
   const live = document.querySelectorAll('[aria-live="polite"]');
   expect(live).toHaveLength(1);
-  expect(live[0]!.textContent).toContain(total ? 'Showing 1 to 2 of 2 (filtered from 5)' : 'None of the 5 Library rows match these filters.');
+  expect(live[0]!.textContent).toContain(total ? 'Showing 1 to 2 of 2 (filtered from 5)' : 'None of the 5 posts match these filters.');
 });
 it.each([0, 2])('CS-059g: one clear action resets filters and lane at %s results', async total => {
   mocks.load.mockResolvedValue({ total, totalUnfiltered: 5, page: 1, pages: 1, cards: [], sources: [], laneCounts: {}, scheduleUnavailable: false });
@@ -32,7 +32,7 @@ it('CS-059j: an empty Library retains a clear action', async () => {
   mocks.load.mockResolvedValue({ total: 0, totalUnfiltered: 0, page: 1, pages: 1, cards: [], sources: [], laneCounts: {} });
   render(await ReviewPage({ searchParams: Promise.resolve({ lane: 'review', target: 'Threads' }) }));
   expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
-  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('The Content Library is empty');
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('There are no posts yet');
 });
 it('CS-059j: no-match clear removes every defined filter including queue', async () => {
   mocks.load.mockResolvedValue({ total: 0, totalUnfiltered: 5, page: 1, pages: 1, cards: [], sources: [], laneCounts: {} });

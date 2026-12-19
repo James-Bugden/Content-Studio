@@ -29,7 +29,7 @@ test('English edits update all previews immediately and selected versions surviv
   expect(saved.model.versions.map((v: { platform: string }) => v.platform).sort()).toEqual(['LinkedIn', 'Threads', 'X']);
   expect(saved.model.versions.every((v: { english: string }) => v.english === fewerLineBreaks(text))).toBe(true);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Content Library posts' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Backlog posts' })).toBeVisible();
   await page.screenshot({ path: `artifacts/237/backlog-${test.info().project.name}.png`, fullPage: true });
   await page.goto('/backlog?post=SYN-L001');
   await expect(panel.getByLabel(/Post copy/)).toHaveValue(text);

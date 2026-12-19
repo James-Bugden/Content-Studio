@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDue, runSyncJobs, selectSyncJobs, type SyncAction, type SyncCandidate } from '@/domain/published-sync';
+import { calendarSyncCandidates, isDue, runSyncJobs, selectSyncJobs, type SyncAction, type SyncCandidate } from '@/domain/published-sync';
 
 const NOW = Date.parse('2026-10-29T12:00:00Z');
 const H = 3_600_000;
@@ -78,5 +78,47 @@ describe('sync queue (#247)', () => {
     expect(result).toEqual({ rows: 3, failedRows: 2 });
     expect(calls).toContain('B:analytics');
     expect(calls).not.toContain('A:analytics');
+  });
+});
+
+describe('Calendar open sync (CS-098, UX-FLOW-4)', () => {
+  const rec = (id: string, status: string | null, o: Record<string, string> = {}) => ({
+    revision: `r-${id}`,
+    value: { contentId: id, typefullyDraftId: `d-${id}`, typefullyStatus: status === null ? { ok: false } : { ok: true, value: status }, finalSyncedAt: '', analyticsSyncedAt: '', ...o },
+  });
+  const never = () => null;
+
+  it('takes only shown Planned and Scheduled rows, never Published, drafts without an ID, or unrecognised status', () => {
+    const records = [rec('A', 'Planned'), rec('B', 'Scheduled'), rec('C', 'Published'), rec('D', 'Typefully Draft'), rec('E', 'Not Sent'), rec('F', 'Planned', { typefullyDraftId: '' }), rec('G', null), rec('H', 'Planned')];
+    const found = calendarSyncCandidates(records, ['B', 'A', 'C', 'D', 'E', 'F', 'G', 'MISSING'], never);
+    expect(found.map((c) => c.contentId)).toEqual(['B', 'A', 'F']);
+    // H is not on screen; F has no draft, so the Published queue drops it.
+    const jobs = selectSyncJobs(found, NOW);
+    expect(jobs.map((j) => j.contentId)).toEqual(['B', 'A']);
+    expect(jobs.every((j) => j.actions.length === 1 && j.actions[0] === 'sync-final')).toBe(true);
+  });
+
+  it('uses the Published limits: 24 h freshness, row cap, remembered tries', () => {
+    const records = Array.from({ length: 30 }, (_, i) => rec(`R${i}`, 'Planned'));
+    const ids = records.map((r) => r.value.contentId);
+    expect(selectSyncJobs(calendarSyncCandidates(records, ids, never), NOW)).toHaveLength(20);
+    const fresh = calendarSyncCandidates(records, ids, () => new Date(NOW - H).toISOString());
+    expect(selectSyncJobs(fresh, NOW)).toHaveLength(0);
+    expect(selectSyncJobs(calendarSyncCandidates(records, ids, never), NOW, { 'R0:sync-final': NOW - H }).map((j) => j.contentId)[0]).toBe('R1');
+  });
+
+  it('makes at most one Typefully call per row, three at a time, and a Typefully failure does not throw', async () => {
+    const records = Array.from({ length: 8 }, (_, i) => rec(`R${i}`, i % 2 ? 'Scheduled' : 'Planned'));
+    const jobs = selectSyncJobs(calendarSyncCandidates(records, records.map((r) => r.value.contentId), never), NOW);
+    let active = 0; let peak = 0; let calls = 0;
+    const result = await runSyncJobs(jobs, async () => {
+      calls++; active++; peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 2));
+      active--;
+      return { ok: false as const, code: 'PROVIDER_UNAVAILABLE' };
+    });
+    expect(calls).toBe(8);
+    expect(peak).toBeLessThanOrEqual(3);
+    expect(result).toEqual({ rows: 8, failedRows: 8 });
   });
 });
