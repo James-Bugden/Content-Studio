@@ -234,9 +234,18 @@ test('LIB-6: Previous / Next / Save & next walk the posts across pages, and noth
   await expect(panel.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page).toHaveURL(/page=2/);
+  // The list behind the panel follows, and the walk keeps working on the new page.
+  await expect(page.getByTestId('result-count')).toContainText('Showing 51 to');
+  await expect(panel.getByTestId('panel-position')).toHaveText(/^51 of \d+$/);
+  const onSecond = new URL(page.url()).searchParams.get('post');
+  await panel.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(panel.getByTestId('panel-position')).toHaveText(/^52 of \d+$/);
+  expect(new URL(page.url()).searchParams.get('post')).not.toBe(onSecond);
+  await panel.getByRole('button', { name: 'Previous' }).click();
   await panel.getByRole('button', { name: 'Previous' }).click();
   await expect(page).toHaveURL(new RegExp(`post=${last}`));
   await expect(page).toHaveURL(/page=1/);
+  await expect(page.getByTestId('result-count')).toContainText('Showing 1 to 50');
 });
 
 test('LIB-6: hook columns and bulk image actions are behind More, off by default, and sort and group stay reachable', async ({ page }) => {

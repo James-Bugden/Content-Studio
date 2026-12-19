@@ -36,7 +36,7 @@ export function SourcesColumn({ state, sources, all, ideas, archived }: {
     </li>
   );
   return (
-    <nav aria-label="Sources" className="max-md:hidden md:sticky md:top-4 md:self-start">
+    <nav aria-label="Sources" className={`${sources ? 'max-md:hidden ' : 'max-md:mb-4 '}md:sticky md:top-4 md:self-start`}>
       <ul className="space-y-0.5">
         <li>
           <GuardedLink href={link({ source: undefined, lane: state.lane === 'archived' ? 'review' : state.lane })} aria-current={state.view === 'posts' && !current && state.lane !== 'archived' ? 'page' : undefined} className={row(state.view === 'posts' && !current && state.lane !== 'archived')}>

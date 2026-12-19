@@ -338,8 +338,10 @@ export const postsHref = (state: Partial<PostsUrlState>, base?: URLSearchParams)
 // ---------------------------------------------------------------- old links
 
 const LEGACY_STATUS_LANE: Record<string, PostsLane> = {
-  Approved: 'approved', 'Schedule requested': 'approved', Skipped: 'archived',
+  Approved: 'approved', 'Schedule requested': 'approved', 'Ready to schedule': 'approved', Skipped: 'archived',
+  Scheduled: 'scheduled', 'In schedule': 'scheduled', 'Ready for Typefully': 'scheduled', Published: 'published',
 };
+const own = <T,>(map: Record<string, T>, key: string | undefined): T | undefined => (key !== undefined && Object.hasOwn(map, key) ? map[key] : undefined);
 const LEGACY_SORT: Record<string, PostsSort> = {
   sheet: 'order', source: 'order', platform: 'platform', pesto: 'pesto', hookTemplate: 'template', hook: 'hook', status: 'status', approved: 'status',
 };
@@ -357,8 +359,10 @@ const LEGACY_LANE: Record<string, PostsLane> = {
  */
 export function legacyToPostsUrl(params: Source, sourceByKey: (key: string) => string | undefined = () => undefined): { state: Partial<PostsUrlState>; extra: Record<string, string> } {
   const extra: Record<string, string> = {};
-  const post = read(params, 'post');
-  if (post) extra.post = post;
+  for (const key of ['post', 'queue', 'slot']) {
+    const value = read(params, key);
+    if (value && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value)) extra[key] = value;
+  }
   if (read(params, 'view') === 'ideas') {
     const approved = read(params, 'approved');
     if (approved === 'yes' || approved === 'no') extra.approved = approved;
@@ -368,17 +372,17 @@ export function legacyToPostsUrl(params: Source, sourceByKey: (key: string) => s
   const status = read(params, 'status');
   const laneRaw = read(params, 'lane');
   const sortRaw = read(params, 'sort');
-  const sort = sortRaw ? LEGACY_SORT[sortRaw] : undefined;
+  const sort = own(LEGACY_SORT, sortRaw);
   const dir = oneOf<PostsDirection>(['asc', 'desc'], read(params, 'dir'));
   const parsedLane = oneOf<PostsLane>(POSTS_LANES, laneRaw);
   return {
     state: {
       source: free(read(params, 'source')) ?? (src ? sourceByKey(src) : undefined),
       platform: oneOf<Platform>(PLATFORMS, read(params, 'platform') ?? read(params, 'target')),
-      lane: parsedLane ?? (laneRaw ? LEGACY_LANE[laneRaw] : undefined) ?? (status ? LEGACY_STATUS_LANE[status] ?? 'review' : DEFAULT_LANE),
+      lane: parsedLane ?? own(LEGACY_LANE, laneRaw) ?? (status ? own(LEGACY_STATUS_LANE, status) ?? 'review' : DEFAULT_LANE),
       sort: sort ?? 'score',
       dir: sort && dir ? dir : undefined,
-      group: LEGACY_GROUP[read(params, 'group') ?? ''] ?? 'theme',
+      group: own(LEGACY_GROUP, read(params, 'group')) ?? 'theme',
       q: '',
     },
     extra,

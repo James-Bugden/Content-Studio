@@ -38,7 +38,11 @@ export function PostsToolbar({ themes, hasThemeNone }: { themes: string[]; hasTh
   // instead of each starting from the last address that rendered.
   const paramString = params.toString();
   const pending = useRef<{ from: string; state: PostsUrlState } | null>(null);
+  // The debounce timer must see the address as it is when it fires, not when typing started.
+  const latest = useRef({ state, paramString });
+  useEffect(() => { latest.current = { state, paramString }; });
   const go = (change: Partial<PostsUrlState>) => {
+    const { state, paramString } = latest.current;
     const base = pending.current?.from === paramString ? pending.current.state : state;
     const next = { ...base, ...change };
     if (!('page' in change)) next.page = 1;
@@ -54,7 +58,7 @@ export function PostsToolbar({ themes, hasThemeNone }: { themes: string[]; hasTh
     if (text.trim() === urlQ.trim()) return;
     const timer = setTimeout(() => go({ q: text }), 350);
     return () => clearTimeout(timer);
-    // `go` closes over the latest URL state on every render.
+    // `go` reads the latest URL state through a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 

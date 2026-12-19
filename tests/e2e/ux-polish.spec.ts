@@ -196,6 +196,19 @@ test('CS-059j: Posts announces only the committed result after a pending filter 
   const live = page.getByRole('main').locator('[aria-live="polite"]');
   await expect(live).toContainText('Showing 1 to');
   const before = await live.textContent();
+  await expect(live).toHaveAttribute('aria-live', 'polite');
+  // Record every change to the announcement: nothing may change while a navigation is pending, and the committed text arrives once.
+  await live.evaluate(region => {
+    const events: string[] = [];
+    (window as Window & { announcements?: string[] }).announcements = events;
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'childList') for (const node of record.addedNodes) events.push(`insert: ${node.textContent}`);
+        if (record.type === 'characterData') events.push(`text: ${record.target.textContent}`);
+      }
+    }).observe(region, { childList: true, subtree: true, characterData: true });
+  });
+  const events = () => page.evaluate(() => (window as Window & { announcements?: string[] }).announcements);
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/review?**', async route => {
@@ -209,9 +222,12 @@ test('CS-059j: Posts announces only the committed result after a pending filter 
     await request;
     // Nothing is announced for a result that has not arrived.
     await expect(live).toHaveText(before!);
+    expect(await events()).toEqual([]);
   } finally { release(); }
   await expect(page).toHaveURL(/platform=X/);
   await expect(live).not.toHaveText(before!);
   await expect(live).toHaveText('No posts here.');
+  await expect.poll(events).toHaveLength(1);
+  expect((await events())![0]).toContain('No posts here.');
   await checkAndCapture(page, info, 'posts-committed-announcement');
 });

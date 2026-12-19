@@ -174,7 +174,10 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
         if (epoch !== navigationEpoch.current) return;
         const next = new URLSearchParams(params.toString());
         if (!navigation.privateSearch) next.set('page', String(target.page));
-        window.history.replaceState(null, '', panelHref(pathname, next, { post: target.id }));
+        const href = panelHref(pathname, next, { post: target.id });
+        // Crossing a page needs the server to render the other page, so the list and this walk follow it.
+        if (libraryNav && target.page !== navigation.page) router.replace(href, { scroll: false });
+        else window.history.replaceState(null, '', href);
       } catch (error) {
         setFailedDirection(direction);
         setNavigationError(error instanceof Error ? error.message : 'The next post could not load. Try again.');

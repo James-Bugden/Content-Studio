@@ -84,7 +84,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   const { view, rows } = page;
   const sourceName = state.source === undefined ? null : state.source === NONE_VALUE ? '' : state.source;
   const selected = sourceName === null ? null : view.sources.find((s) => s.key === (state.source)) ?? null;
-  const headerTotals = selected ?? { total: view.all.total, published: view.all.published, toReview: view.all.toReview };
+  const headerTotals = sourceName === null ? { total: view.all.total, published: view.all.published, toReview: view.all.toReview } : selected ?? { total: 0, published: 0, toReview: 0 };
   const title = sourceName === null ? 'All posts' : sourceLabel(sourceName);
   const addedParam = first(params.added);
   const added = addedParam && /^\d{1,2}$/.test(addedParam) ? Math.min(Number(addedParam), 40) : 0;

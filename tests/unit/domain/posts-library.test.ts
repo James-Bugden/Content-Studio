@@ -156,4 +156,14 @@ describe('LIB-1: old Backlog and Posts links land on the equivalent view', () =>
     expect(state).toMatchObject({ lane: 'approved', platform: 'LinkedIn', source: 'Book A' });
     expect(legacyToPostsUrl({ lane: 'image' }).state.lane).toBe('review');
   });
+
+  it('maps the old readiness statuses, keeps queue and slot panel links, and ignores prototype keys', () => {
+    expect(legacyToPostsUrl({ status: 'Ready to schedule' }).state.lane).toBe('approved');
+    expect(legacyToPostsUrl({ status: 'In schedule' }).state.lane).toBe('scheduled');
+    expect(legacyToPostsUrl({ status: 'Published' }).state.lane).toBe('published');
+    expect(legacyToPostsUrl({ view: 'ideas', queue: 'IDEA-BL-0001' }).extra).toEqual({ queue: 'IDEA-BL-0001' });
+    expect(legacyToPostsUrl({ queue: '<script>' }).extra).toEqual({});
+    const hostile = legacyToPostsUrl({ sort: 'constructor', group: 'toString', lane: '__proto__', status: 'hasOwnProperty' }).state;
+    expect(hostile).toMatchObject({ sort: 'score', group: 'theme', lane: 'review' });
+  });
 });
