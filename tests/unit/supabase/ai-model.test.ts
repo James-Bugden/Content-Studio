@@ -62,6 +62,19 @@ it('SQL refuses ids outside the list, bad actors and incomplete changes even whe
   await expect(pg.query('select content_studio_ai_model($1,$2)', ['bogus', {}])).rejects.toMatchObject({ code: '22023' });
   expect(await repo.model()).toEqual({ model: null, version: 1 });
 });
+it('the SQL allow-list is exactly the four app ids (no drift)', async () => {
+  const { AI_MODELS } = await import('@/domain/ai-usage');
+  const listed = /not in \(([^)]*)\)/.exec(modelSql)![1]!.match(/claude-[a-z0-9-]+/g);
+  expect(listed).toEqual(AI_MODELS.map(m => m.id));
+  for (const m of AI_MODELS) {
+    await pg.exec('truncate content_studio_ai_model_operations; update content_studio_ai_budget set model=null, model_version=1;');
+    await repo.setModel(set({ model: m.id }));
+    expect((await repo.model()).model).toBe(m.id);
+  }
+});
+it('reading the model does not take the budget row lock', async () => {
+  expect(/'get' then\s+--[^\n]*\n\s+select \* into strict budget from public\.content_studio_ai_budget where singleton;/.test(modelSql)).toBe(true);
+});
 it('the cap and ledger are untouched by a model change (and vice versa)', async () => {
   await repo.setModel(set());
   expect(await repo.summary()).toMatchObject({ capMicros: 20_000_000, version: 1, spentMicros: 0 });

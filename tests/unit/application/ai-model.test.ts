@@ -35,6 +35,14 @@ describe('rates (AI-MODEL-5)', () => {
   });
 });
 
+it('admission reserves Haiku at the higher tier even for a small prompt, and settles at the lower one', async () => {
+  const repo = new FakeAiUsageRepository();
+  const begin = vi.spyOn(repo, 'begin');
+  await new AiUsageService(repo).track('hooks', 'claude-haiku-5-5', 1_000, 1_000, async () => ({}), () => ({ model: 'claude-haiku-5-5', inputTokens: 1_000, outputTokens: 1_000 }));
+  expect(begin.mock.calls[0]![0].costMicros).toBe(3_000);
+  expect(repo.calls[0]!.costMicros).toBe(600);
+});
+
 describe('stored choice and fallback (AI-MODEL-2, AI-MODEL-3)', () => {
   it('nothing stored, then a stored listed id', async () => {
     const service = new AiUsageService(new FakeAiUsageRepository());

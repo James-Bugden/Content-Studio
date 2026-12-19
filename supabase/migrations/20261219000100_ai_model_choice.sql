@@ -22,11 +22,13 @@ declare
   previous jsonb;
 begin
   if jsonb_typeof(p_data) is distinct from 'object' then raise exception using errcode = '22023', message = 'invalid data'; end if;
-  -- Same singleton lock as admission and cap edits, so a change never interleaves with them.
-  select * into strict budget from public.content_studio_ai_budget where singleton for update;
   if p_action = 'get' then
+    -- A plain read: it runs before every AI call and must not queue behind admission.
+    select * into strict budget from public.content_studio_ai_budget where singleton;
     return jsonb_build_object('model', budget.model, 'version', budget.model_version);
   elsif p_action = 'set' then
+    -- Same singleton lock as admission and cap edits, so a change never interleaves with them.
+    select * into strict budget from public.content_studio_ai_budget where singleton for update;
     if not p_data ?& array['operationId','expectedVersion','model','actorHash'] then
       raise exception using errcode = '22023', message = 'invalid model change';
     end if;
