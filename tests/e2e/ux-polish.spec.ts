@@ -48,7 +48,7 @@ test('CS-059c: at 21:30 Taipei a blank-time elapsed slot is absent, and exhauste
   await expect(panel.getByText('No open LinkedIn slots in the next three weeks.')).toBeVisible();
   await expect(panel.getByRole('button', { name: /Schedule for/ })).toHaveCount(0);
   await page.goto('/ready/SYN-L005/promote?slot=2026-10-01-MAIN-LI');
-  await expect(page.getByText('No available slot rows in the next three weeks. Add slot rows in the Sheet first.')).toBeVisible();
+  await expect(page.getByText('No available slot rows in the next three weeks. Add slots in the schedule first.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Schedule for/ })).toHaveCount(0);
 });
 

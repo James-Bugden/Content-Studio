@@ -131,13 +131,16 @@ test('UX-PANEL-4: shortcuts work straight after Save and straight after Approve'
   await page.keyboard.press('j');
   await expect(page).not.toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   const second = new URL(page.url()).searchParams.get('post')!;
-  await page.keyboard.press('k');
+  // The next post starts with the cursor in its copy (#258 item 1), so go back with Alt+Up, which works while typing.
+  await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL(new RegExp(`post=${REVIEW_POST}`));
   // Approve with the shortcut from inside the text, then keep going with the keyboard.
   await dialog(page).getByLabel(/Post copy/).click();
   await page.keyboard.press('Control+Shift+Enter');
   await expect(dialog(page).getByText('Approved and queued for scheduling.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true);
+  // The editor reloads after approve; J only moves on once the cursor has left the copy.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('TEXTAREA');
   await page.keyboard.press('j');
   await expect(page).toHaveURL(new RegExp(`post=${second}`));
 });
