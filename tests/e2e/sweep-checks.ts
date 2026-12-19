@@ -3,15 +3,21 @@ import { expect, test, type Page, type Request, type TestInfo } from '@playwrigh
 import { writeFile } from 'node:fs/promises';
 
 const SEED = 163;
+// Old links that now redirect to the Posts library (CS-099). The route sweep
+// visits only canonical addresses; the legacy-redirect test covers these.
+export const LEGACY_REDIRECTS = [
+  ['/backlog', '/review'], ['/backlog?view=ideas', '/review?view=ideas'],
+  ['/backlog?post=SYN-L001', '/review?post=SYN-L001'], ['/review?layout=cards', '/review'],
+] as const;
 export const ROUTES = [
-  '/', '/backlog', '/backlog?view=ideas', '/review', '/review?layout=cards',
+  '/', '/review', '/review?view=ideas',
   '/ready', '/schedule', '/schedule?view=month&month=2026-10',
   '/schedule?view=list&week=2026-10-01', '/published', '/visuals', '/reconcile',
   '/login', '/replies', '/replies/library', '/replies/resources', '/replies/facts', '/replies/images', '/replies/settings',
   '/review/SYN-L001', '/visuals/SYN-L012', '/published/2026-10-01-MAIN-X',
   '/schedule/2026-10-02-MAIN-X', '/schedule/2026-10-03-MAIN-X/adapt',
   '/ready/SYN-L005/promote?slot=2026-10-01-MAIN-LI',
-  '/review?post=SYN-L008', '/backlog?post=SYN-L001',
+  '/review?post=SYN-L008', '/review?post=SYN-L001',
   '/schedule?week=2026-10-01&slot=2026-10-02-MAIN-X',
 ] as const;
 type Role = 'owner' | 'viewer' | 'stranger';
@@ -154,7 +160,12 @@ export async function keyboard(page: Page) {
     const scope = document.querySelector('dialog[open]') ?? document;
     const elements = Array.from(scope.querySelectorAll<HTMLElement>(
       'a[href],button,input:not([type="hidden"]),textarea,select,summary,[tabindex],[role="button"],[role="link"],[role="checkbox"],[role="tab"],[contenteditable="true"]',
-    )).filter((el) => !el.matches(':disabled,[aria-disabled="true"],main') && el.checkVisibility({ checkVisibilityCSS: true }) && !el.closest('[inert]'));
+    )).filter((el) => !el.matches(':disabled,[aria-disabled="true"],main') && el.checkVisibility({ checkVisibilityCSS: true }) && !el.closest('[inert]'))
+      // A heading, section or group with tabindex="-1" is a programmatic focus
+      // target (panel body, "Typefully" section), not a control. Anything natively
+      // interactive, or with an interactive ARIA role, keeps being flagged.
+      .filter((el) => !(el.getAttribute('tabindex') === '-1' && !el.matches(
+        'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="tab"],[contenteditable="true"]')));
     const radios = elements.filter((el) => el instanceof HTMLInputElement && el.type === 'radio');
     const stops = elements.filter((el) => {
       if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true;
@@ -276,7 +287,10 @@ export async function monkey(page: Page, route: string) {
     const inventory = await page.evaluate((routes) => {
       const visible = (el: Element) => el.checkVisibility({ checkVisibilityCSS: true });
       document.querySelectorAll('[data-sweep-safe-link]').forEach((el) => el.removeAttribute('data-sweep-safe-link'));
-      const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].filter((el) => visible(el) && routes.includes(el.getAttribute('href') ?? ''));
+      // A modal panel makes the page behind it unreachable for a real user, so
+      // only links inside the open dialog (if any) are candidates.
+      const scope = document.querySelector('dialog[open]') ?? document;
+      const links = [...scope.querySelectorAll<HTMLAnchorElement>('a[href]')].filter((el) => visible(el) && routes.includes(el.getAttribute('href') ?? ''));
       links.forEach((el, index) => el.setAttribute('data-sweep-safe-link', String(index)));
       return { summaries: [...document.querySelectorAll('summary:not(.studio-avatar)')].filter(visible).length,
         searches: [...document.querySelectorAll('input[type="search"]')].filter(visible).length,
@@ -352,8 +366,8 @@ export const FAULTS = [
   ['VALIDATION_FAILED', 'blocked'], ['UNKNOWN', 'provider_error'], ['AI_LIMIT_REACHED', 'blocked'],
 ] as const;
 export const SHEET_READERS = [
-  ['/', 'Content Schedule'], ['/backlog', 'Content Library'],
-  ['/backlog?view=ideas', 'Content Queue'],
+  ['/', 'Content Schedule'],
+  ['/review?view=ideas', 'Content Queue'],
   ['/review', 'Content Library'], ['/ready', 'Content Library'],
   ['/schedule', 'Content Schedule'], ['/schedule?view=month&month=2026-10', 'Content Schedule'],
   ['/schedule?view=list&week=2026-10-01', 'Content Schedule'], ['/published', 'Content Schedule'],
