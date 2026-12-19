@@ -118,13 +118,28 @@ reliable regression for confirmed bugs where practical.
 
 Verification:
 - T0 for every relevant code change.
-- T1 Playwright for deterministic browser/user-flow changes.
+- T1 Playwright for deterministic browser/user-flow changes. For a change, T1
+  means the specs the gate maps to the files it touches
+  (`scripts/select-ci-checks.mjs`). The full browser suite runs nightly.
 - T2 agentic browser/UX review for user-visible UI/UX changes.
 - T3 simulator/emulator for mobile-sensitive behavior.
 - T4 physical device/browser when native hardware/browser behavior matters.
 
 A skipped, blocked, inconclusive, advisory-red, or never-started check is not a
 pass.
+
+CI has two layers (details in `docs/testing/ci-layers.md`):
+- Merge gate, every PR and push to main (`ci.yml`, one check named `merge gate`):
+  env check, typecheck, lint, private-path policy, secret scan of tracked files,
+  unit tests, build, dependency audit, `smoke.spec.ts`, and the browser specs
+  mapped to the changed files. Target: under 5 minutes.
+- Nightly, once a night and on manual dispatch (`nightly.yml`): the full suite
+  (all browser shards, db-read, db-write, exploratory sweep, full-history secret
+  scan). A red nightly opens one `nightly-red` issue; a green one closes it.
+
+Builders run the gate's commands locally before pushing (`npm ci`,
+`npm run verify`, `npm run build`, the selector tests) and push once, not once
+per guess. Do not use CI as the first place a failure shows up.
 
 For Heavy/high-risk or multi-agent work:
 - keep builder and independent reviewer separate where practical
