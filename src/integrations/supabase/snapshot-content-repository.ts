@@ -145,6 +145,10 @@ export class SnapshotContentRepository implements ContentRepository {
     return this.readonlyWrite(m.operationId);
   }
 
+  createLibraryPosts(m: { operationId: string }): Promise<MutationResult<{ ids: string[] }>> {
+    return this.readonlyWrite(m.operationId) as Promise<MutationResult<{ ids: string[] }>>;
+  }
+
   createQueueIdea(m: QueueIdeaCreate): Promise<MutationResult<LibraryRecord>> {
     return this.readonlyWrite(m.operationId);
   }

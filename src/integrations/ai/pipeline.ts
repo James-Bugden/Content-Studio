@@ -120,7 +120,7 @@ export async function runTask<T, I>(
     if (reply.inputTokens !== undefined) inputTokens = (inputTokens ?? 0) + reply.inputTokens;
     if (reply.outputTokens !== undefined) outputTokens = (outputTokens ?? 0) + reply.outputTokens;
     if (opts.signal?.aborted) return fail('PROVIDER_UNAVAILABLE', { cancelled: true }, { cancelled: true });
-    if (reply.stopReason === 'refusal') return fail('PROVIDER_UNAVAILABLE', { refusal: true });
+    if (reply.stopReason === 'refusal') return fail('PROVIDER_UNAVAILABLE', { refusal: true }, { refused: true });
 
     let problems: string[] = [];
     let value: T | undefined;

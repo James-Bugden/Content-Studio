@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { GuardedLink } from './guarded-link';
 import { ShellIcon } from './shell-icon';
 import { ShellStatusProvider } from './shell-status';
 import { ShortcutsHelp } from './shortcuts-help';
@@ -28,7 +29,7 @@ export function ShellFrame({ children, navigation, accountSlot, statusSlot }: {
     <div className="studio-workspace">
       <header className="studio-topbar">
         <div className="studio-search" aria-hidden="true" />
-        <button type="button" className="studio-new-post" disabled title="New post creation is not available yet"><ShellIcon name="plus" /><span>New post</span></button>
+        <GuardedLink href="/add" className="studio-new-post"><ShellIcon name="plus" /><span>Add posts</span></GuardedLink>
         <ShortcutsHelp />
         <button type="button" className="studio-icon-button" aria-label="Notifications" disabled title="Notifications are not available yet"><ShellIcon name="bell" /></button>
         <details ref={account} className="studio-account" onKeyDown={event => {

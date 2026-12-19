@@ -28,7 +28,19 @@ export type QueueIdeaCreate = {
   draftContent: string;
 };
 
+/** CS-103: new Library posts, ids already allocated by the caller. `cells` holds only fields a new post may set. */
+export type LibraryPostsCreate = {
+  operationId: string;
+  actor: Actor;
+  source: string;
+  /** SHA-256 (hex) of the confirmed content. Stable across retries, so a replay finds its batch. */
+  contentHash: string;
+  rows: { id: string; cells: LibraryPatch }[];
+};
+
 export interface ContentRepository {
+  /** CS-103: all rows or none, one idempotency key. Absent on the legacy Sheet repositories. */
+  createLibraryPosts?(m: LibraryPostsCreate): Promise<MutationResult<{ ids: string[] }>>;
   postProperties?(id: string): Promise<import('@/domain/post-versions').PostProperties>;
   updatePostProperties?(m: MutationEnvelope<{ libraryId: string }, import('@/domain/post-versions').PostPropertiesPatch>): Promise<MutationResult<import('@/domain/post-versions').PostProperties>>;
   capability(): Capability;
@@ -110,7 +122,7 @@ export const DRIVE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 
 // ------------------------------------------------------------------ AI (CS-009)
 
-export type AiTaskName = 'image_check' | 'ascii_sketch' | 'image_render' | 'image_need' | 'bank_image_tags' | 'english_qa' | 'hooks' | 'zh_tw' | 'zh_qa';
+export type AiTaskName = 'image_check' | 'ascii_sketch' | 'image_render' | 'image_need' | 'bank_image_tags' | 'english_qa' | 'hooks' | 'zh_tw' | 'zh_qa' | 'add_posts';
 
 /**
  * One structured AI task. The gateway sends `system` plus `render(input)`, asks for
@@ -140,6 +152,8 @@ export type AiMeta = {
   repaired: boolean;
   /** Set when the caller's signal aborted the run. */
   cancelled?: boolean;
+  /** Set when the model declined the request (stop reason refusal). */
+  refused?: boolean;
 };
 
 export type AiResult<T> = { ok: true; value: T; meta: AiMeta } | { ok: false; code: ErrorCode; meta: AiMeta };

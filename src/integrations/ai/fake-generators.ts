@@ -173,6 +173,27 @@ export function fakeHooks(input: HookInput): HookOutput {
   };
 }
 
+// ------------------------------------------------------------------ Add posts (CS-103)
+
+/**
+ * One idea per paragraph of the notes (paragraphs under 40 characters are skipped), one post per
+ * requested platform, capped at 40. The hook is the paragraph's first sentence.
+ */
+export function fakeAddPosts(input: { text: string; platforms: readonly ('LinkedIn' | 'X')[] }): { posts: { platform: 'LinkedIn' | 'X'; theme: string; pairKey: string; hook: string; copy: string }[] } {
+  const paragraphs = input.text.split(/\n\s*\n/).map(p => p.trim()).filter(p => p.length >= 40);
+  const posts: { platform: 'LinkedIn' | 'X'; theme: string; pairKey: string; hook: string; copy: string }[] = [];
+  paragraphs.forEach((paragraph, i) => {
+    const hook = (/^[^.!?\n]{8,160}[.!?]?/.exec(paragraph)?.[0] ?? paragraph.slice(0, 120)).trim();
+    const [k1 = 'idea', k2 = 'note'] = keywords(paragraph);
+    for (const platform of input.platforms) {
+      if (posts.length >= 40) return;
+      posts.push({ platform, theme: `${k1} ${k2}`.slice(0, 80), pairKey: `idea-${i + 1}-${k1}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '').slice(0, 60), hook,
+        copy: platform === 'X' ? paragraph.slice(0, 600) : `${paragraph}\n\nWhat would you do first?` });
+    }
+  });
+  return { posts };
+}
+
 // ------------------------------------------------------------------ zh-TW
 
 /** Synthetic phrasebook: known fixture lines adapted by hand, in Taiwan usage. */

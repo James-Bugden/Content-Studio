@@ -1,6 +1,6 @@
 import 'server-only';
 import type { MarkdownExport } from '@/application/markdown-export';
-import type { ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
+import type { ContentBatchWrite, ContentCollection, ContentDb, ContentPostRow, ContentScheduleRow, ContentSettingRow, ContentSummaryRow, ContentTarget, ContentWrite, ContentWriteResult } from '@/application/content-db';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { syntheticLibraryRows, syntheticQueueRows, syntheticScheduleRows, syntheticSettingsRows } from '@/fixtures/synthetic';
 import { discoverHeaders, LIBRARY_HEADERS, SCHEDULE_HEADERS } from '@/domain/sheet-schema';
@@ -113,6 +113,41 @@ export class FakeContentDb implements ContentDb {
   async writeThrough(write: ContentWrite) { return this.mutate('copy', write); }
   async applyPatch(write: ContentWrite) { return this.mutate('patch', write); }
   async insertQueueIdea(write: ContentWrite) { return this.mutate('queue', write); }
+  /** Mirrors content_studio_insert_library_posts: all rows or none, replayed by operation id, one audit event with count and source. */
+  async insertLibraryPosts(batch: ContentBatchWrite): Promise<ContentWriteResult> {
+    this.check('write');
+    const conflict = (reason: string): ContentWriteResult => ({ ok: false, code: 'CONFLICT', steps: [{ state: 'conflict', reason }], revision: null });
+    if (!batch.rows.length || batch.rows.length > 40) throw new AppError('VALIDATION_FAILED');
+    const prior = this.operations.get(batch.operationId);
+    const write = { operationId: batch.operationId, patchHash: batch.batchHash, actorHash: batch.actorHash, kind: 'library' as const, id: 'library_batch', expectedVersion: null, data: {} };
+    if (prior) {
+      if (prior.mode !== 'copy' || prior.write.kind !== ('library_batch' as ContentTarget) || prior.write.patchHash !== batch.batchHash || prior.write.actorHash !== batch.actorHash)
+        return conflict('operation_reused_with_different_batch');
+      return { ...structuredClone(prior.result), replayed: true };
+    }
+    const saved = { posts: structuredClone(this.seed.posts), history: this.history.length, audit: this.audit.length, operations: new Set(this.operations.keys()) };
+    const ids: string[] = [];
+    try {
+      batch.rows.forEach((row, index) => {
+        const n = index + 1;
+        const result = this.mutate('copy', { ...write, operationId: `${batch.operationId}:${n}`, patchHash: sha256(`${batch.batchHash}:${n}`), id: row.id, data: structuredClone(row.data) });
+        if (!result.ok || result.steps[0]?.state !== 'applied') throw new AppError('CONFLICT');
+        ids.push(row.id);
+      });
+    } catch (error) {
+      this.seed.posts.splice(0, this.seed.posts.length, ...saved.posts);
+      this.history.length = saved.history;
+      this.audit.length = saved.audit;
+      for (const key of [...this.operations.keys()]) if (!saved.operations.has(key)) this.operations.delete(key);
+      if (error instanceof AppError && error.code === 'CONFLICT') return conflict('library_id_already_used');
+      throw error;
+    }
+    const result: ContentWriteResult = { ok: true, code: null, steps: [{ state: 'applied' }], revision: ids.length, ids };
+    this.audit.push({ operation_id: batch.operationId, actor_hash: batch.actorHash, target_kind: 'library_batch' as ContentTarget,
+      target_id: `add_posts:${ids.length}:${batch.source}`, changed_fields: ['add_posts'], before_hash: null, after_hash: sha256(batch.batchHash), outcome: 'applied' });
+    this.operations.set(batch.operationId, { mode: 'copy', write: { ...write, id: ids[0]!, kind: 'library_batch' as ContentTarget }, result: structuredClone(result) });
+    return result;
+  }
   private mutate(mode: 'patch' | 'queue' | 'copy', write: ContentWrite): ContentWriteResult {
     this.check('write');
     const { operationId, kind, id, data } = write;

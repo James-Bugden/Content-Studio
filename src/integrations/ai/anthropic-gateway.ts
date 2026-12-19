@@ -23,7 +23,7 @@ export const DEFAULT_AI_MODEL = 'claude-opus-5';
  */
 const EFFORT: Record<AiTaskName, 'low' | 'medium' | 'high'> = {
   image_check: 'medium', ascii_sketch: 'medium', image_render: 'medium', image_need: 'medium', bank_image_tags: 'medium',
-  english_qa: 'medium', hooks: 'medium', zh_tw: 'medium', zh_qa: 'medium',
+  english_qa: 'medium', hooks: 'medium', zh_tw: 'medium', zh_qa: 'medium', add_posts: 'medium',
 };
 export function effortFor(task: AiTaskName): 'low' | 'medium' | 'high' { return EFFORT[task]; }
 

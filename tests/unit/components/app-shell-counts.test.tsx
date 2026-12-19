@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell';
 import { NavigationBadge } from '@/components/navigation-counts';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 vi.mock('@/components/nav-link', () => ({
   NavLink: ({ href, children }: { href: string; children: React.ReactNode }) =>
     <a href={href}>{children}<NavigationBadge href={href} /></a>,

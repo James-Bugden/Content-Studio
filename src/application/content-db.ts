@@ -48,6 +48,13 @@ export type ContentWriteResult = {
   ok: boolean; code: 'CONFLICT' | 'STALE_READ' | 'NOT_FOUND' | null;
   steps: { state: 'applied' | 'already_applied' | 'stale' | 'not_found' | 'conflict'; reason?: string }[];
   revision: number | string | null; replayed?: boolean;
+  /** Batch inserts only: the Library IDs the batch created (the original ones on a replay). */
+  ids?: string[];
+};
+/** CS-103: one atomic insert of new Library posts. `batchHash` covers the content, never the IDs, so a replay finds its batch. */
+export type ContentBatchWrite = {
+  operationId: string; batchHash: string; actorHash: string; source: string;
+  rows: { id: string; data: Record<string, unknown> }[];
 };
 
 export interface ContentDb {
@@ -64,6 +71,8 @@ export interface ContentDb {
   writeThrough(write: ContentWrite): Promise<ContentWriteResult>;
   applyPatch(write: ContentWrite): Promise<ContentWriteResult>;
   insertQueueIdea(write: ContentWrite): Promise<ContentWriteResult>;
+  /** CS-103: all rows or none, one idempotency key, audited with count and source only. */
+  insertLibraryPosts(batch: ContentBatchWrite): Promise<ContentWriteResult>;
   /** Exact successful revision, recovered from before-images on durable replay. */
   mutationRow(kind: ContentTarget, id: string, version: string): Promise<ContentPostRow | ContentScheduleRow>;
 }
