@@ -207,7 +207,7 @@ export function EditorWorkspace({ model: initialModel, canEdit, ns, focusMode = 
                 onChanged?.();
               }}
               onRevision={(revision) => { editorHandle.current?.setRevision(revision); onChanged?.(); }} />}
-            model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode || autoFocus}
+            model={model} canEdit={canEdit} ns={ns} value={text} onValueChange={setText} onSnapshot={onSnapshot} onSaved={() => { void refreshSavedMetadata(); if (onSaved) onSaved(); else if (focusMode) router.refresh(); }} onSaveFailed={onSaveFailed} autoFocus={focusMode || (autoFocus && editorKey === 0)}
             selection={model.contentProvider === 'db' ? selection : undefined}
             onSelectionChange={setSelection}
             saveAsControl={model.contentProvider === 'db' ? <SaveAs libraryId={model.libraryId} text={text} value={selection} onChange={setSelection} canEdit={canEdit} /> : undefined} />

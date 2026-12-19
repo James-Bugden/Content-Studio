@@ -287,7 +287,7 @@ export function PostPanel({ libraryId, onSaved, onSaveFailed }: {
 
       {tab === 'edit' ? (
         <div role="tabpanel" aria-label="Edit">
-          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} autoFocus reviewActions={step.kind !== 'review'} inlineImage
+          <EditorWorkspace key={`${libraryId}-${editorEpoch}`} controlRef={control} model={model} canEdit={canEdit} ns={data.ns} autoFocus={editorEpoch === 0} reviewActions={step.kind !== 'review'} inlineImage
             imageSection={({ checkHost, decisionShown }) => <ImageSection bare libraryId={libraryId} canEdit={canEdit} dirty={dirty} checkHost={checkHost} decisionShown={decisionShown} />}
             onSaved={() => { void refresh().then(() => { setResult({ tone: 'success', text: model.contentProvider === 'db' ? 'Saved in the database. Drive export is queued.' : 'Saved.' }); onSaved?.(); }); }}
             onSaveFailed={onSaveFailed}

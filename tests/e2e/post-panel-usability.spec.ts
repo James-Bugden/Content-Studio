@@ -267,3 +267,14 @@ test('Check with AI records the image decision and Approve at the top then works
   await panel.getByRole('button', { name: 'Approve and queue' }).click();
   await expect(panel.getByText('Approved and queued for scheduling.')).toBeVisible();
 });
+
+test('#258 item 1: the cursor starts in the post copy when a post opens and when J/K moves to another', async ({ page }) => {
+  await page.goto(`/review?post=${REVIEW_POST}`);
+  const copy = () => dialog(page).getByLabel(/Post copy/);
+  await expect(copy()).toBeFocused();
+  // Leave the copy so J works, then move on: the next post also starts in its copy.
+  await dialog(page).getByRole('heading').first().click();
+  await page.keyboard.press('j');
+  await expect(page).not.toHaveURL(new RegExp(`post=${REVIEW_POST}`));
+  await expect(copy()).toBeFocused();
+});
