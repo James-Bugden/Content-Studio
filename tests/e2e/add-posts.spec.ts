@@ -140,4 +140,7 @@ test('a viewer cannot reach Add posts', async ({ page }) => {
   expect((await page.request.post('/api/test-auth', { data: { as: 'viewer' } })).ok()).toBe(true);
   const res = await page.goto('/add');
   expect(res?.status() === 403 || (await page.getByRole('heading', { name: 'Add posts', level: 1 }).count()) === 0).toBe(true);
+  // A viewer gets the designated forbidden state, not the generic route-error screen.
+  await expect(page.locator('[data-state="forbidden"]')).toBeVisible();
+  await expect(page.getByLabel('Notes', { exact: true })).toHaveCount(0);
 });

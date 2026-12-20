@@ -10,7 +10,7 @@ export const LEGACY_REDIRECTS = [
   ['/backlog?post=SYN-L001', '/review?post=SYN-L001'], ['/review?layout=cards', '/review'],
 ] as const;
 export const ROUTES = [
-  '/', '/review', '/review?view=ideas',
+  '/', '/add', '/review', '/review?view=ideas',
   '/ready', '/schedule', '/schedule?view=month&month=2026-10',
   '/schedule?view=list&week=2026-10-01', '/published', '/visuals', '/reconcile',
   '/login', '/replies', '/replies/library', '/replies/resources', '/replies/facts', '/replies/images', '/replies/settings',
@@ -312,7 +312,13 @@ export async function monkey(page: Page, route: string) {
       await summaries.nth(index).press('Enter');
       actions.push(`disclose:${index}`);
     } else if (action === 'search') {
-      await searches.first().fill(n % 2 ? '' : 'synthetic');
+      const value = n % 2 ? '' : 'synthetic';
+      await searches.first().fill(value);
+      // The Posts search is debounced into the address (350 ms). Wait for that
+      // navigation to land, or it can overwrite the next click's navigation.
+      if (await searches.first().getAttribute('id') === 'posts-search') {
+        await expect.poll(() => new URL(page.url()).searchParams.get('q') ?? '', { timeout: 5000 }).toBe(value);
+      }
       await expect(page.locator('main [aria-live]').filter({ hasText: /^Searching/ })).toHaveCount(0);
       await settled(page);
       actions.push(`search:${n % 2 ? '' : 'synthetic'}`);
