@@ -41,7 +41,7 @@ const NO_BROWSER = [
 export const RULES = [
   // Test helpers shared by every spec: core, not a guess at which specs use them.
   { re: /^tests\/e2e\/(support|fixtures)\//, specs: CORE },
-  { re: /^src\/(components|app\/\(studio\))\/(backlog)\b/, specs: ['backlog.spec.ts', 'posts-library.spec.ts', 'quick-wins.spec.ts', 'payload.spec.ts'] },
+  { re: /^src\/(components|app\/\(studio\)|app)\/(backlog)\b/, specs: ['backlog.spec.ts', 'posts-library.spec.ts', 'quick-wins.spec.ts', 'payload.spec.ts'] },
   { re: /^src\/application\/(backlog|bank-images)/, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
   { re: /^src\/domain\/backlog/, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
   { re: /^src\/app\/api\/backlog\//, specs: ['backlog.spec.ts', 'posts-library.spec.ts'] },
