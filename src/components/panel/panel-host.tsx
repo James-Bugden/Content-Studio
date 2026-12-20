@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { contentIdSchema, libraryIdSchema } from '@/domain/mutation';
 import { useLeaveConfirmation } from '../leave-confirm';
+import { useHydrated } from '../use-hydrated';
 import { PostPanel } from './post-panel';
 import { QueuePanel } from './queue-panel';
 import { panelHref } from './open-panel-link';
@@ -40,7 +41,11 @@ export function PanelHost({ readOnly = false }: { readOnly?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const navigationEpoch = useRef(0);
-  const { navigation, setSearch, setSearchPage, setResult, refreshTotals } = useBacklogNavigation();
+  const { navigation: shared, setSearch, setSearchPage, setResult, refreshTotals } = useBacklogNavigation();
+  // The page behind the panel hands its list over in an effect, which can run before this panel finishes
+  // hydrating. Until then show what the server rendered (no list), or React rejects the server HTML (#418).
+  const hydrated = useHydrated();
+  const navigation = hydrated ? shared : null;
   const [moving, setMoving] = useState(false);
   /** Where the post's title, meta and tabs go on desktop: the one header row (CS-100). */
   const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
