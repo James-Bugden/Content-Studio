@@ -136,11 +136,12 @@ test('limits and edge states: too short, over the limit, upload, nothing ticked,
   await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(NOTES);
 });
 
-test('a viewer cannot reach Add posts', async ({ page }) => {
+test('a viewer sees the not-allowed state on Add posts, not the form or an error page', async ({ page }) => {
   expect((await page.request.post('/api/test-auth', { data: { as: 'viewer' } })).ok()).toBe(true);
-  const res = await page.goto('/add');
-  expect(res?.status() === 403 || (await page.getByRole('heading', { name: 'Add posts', level: 1 }).count()) === 0).toBe(true);
-  // A viewer gets the designated forbidden state, not the generic route-error screen.
-  await expect(page.locator('[data-state="forbidden"]')).toBeVisible();
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/add');
+  await expect(page.getByText('Not allowed for this account')).toBeVisible();
   await expect(page.getByLabel('Notes', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
