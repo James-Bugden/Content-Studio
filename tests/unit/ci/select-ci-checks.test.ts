@@ -55,6 +55,7 @@ describe('a changed feature area maps to its specs', () => {
   it.each([
     ['src/components/calendar/month.tsx', ['calendar.spec.ts']],
     ['src/components/backlog/list.tsx', ['backlog.spec.ts', 'posts-library.spec.ts']],
+    ['src/app/backlog/page.tsx', ['backlog.spec.ts', 'posts-library.spec.ts']],
     ['src/components/review/card.tsx', ['review.spec.ts']],
     ['src/components/schedule/slots.tsx', ['schedule.spec.ts']],
     ['src/application/schedule.ts', ['schedule.spec.ts']],
