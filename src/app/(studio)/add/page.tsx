@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/page-header';
+import { ErrorState, GuardedLink, PageHeader } from '@/components';
 import { AddPostsFlow } from '@/components/add-posts/add-posts-flow';
 import { getServices } from '@/application/container';
 import { requireActor } from '@/lib/auth';
@@ -10,7 +10,11 @@ export const dynamic = 'force-dynamic';
  * Owner only. The page reads source names only (never post text); the notes never touch the server's storage.
  */
 export default async function AddPostsPage() {
-  await requireActor('owner');
+  const actor = await requireActor('viewer');
+  // A viewer gets the in-page "not allowed" state (as on Promote), not a thrown error that lands on the route error boundary.
+  if (actor.role !== 'owner') {
+    return <><PageHeader title="Add posts" /><ErrorState code="FORBIDDEN" action={<GuardedLink href="/review" className="text-sm underline">Back to Posts</GuardedLink>} /></>;
+  }
   let sources: string[] = [];
   try {
     const library = await getServices().repo.listLibrary();
