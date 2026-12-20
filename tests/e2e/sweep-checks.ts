@@ -223,7 +223,15 @@ export async function keyboard(page: Page) {
 export async function escapeDialog(page: Page, timeout?: number) {
   const dialog = page.locator('dialog[open]');
   if (await dialog.count()) {
-    const closesPanel = await dialog.first().getAttribute('aria-labelledby') === 'panel-title';
+    // Read the label in one page step: a panel that closes between the count
+    // and a locator read would otherwise leave the read waiting for a dialog
+    // that is already gone (a harness race, not a product defect).
+    const label = await page.evaluate(() => {
+      const open = document.querySelector('dialog[open]');
+      return open ? open.getAttribute('aria-labelledby') ?? '' : null;
+    });
+    if (label === null) return;
+    const closesPanel = label === 'panel-title';
     const previousURL = page.url();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0, { timeout });
@@ -351,7 +359,7 @@ export function report(page: Page, info: TestInfo, role: Role) {
     async finish() {
       await writeFile(info.outputPath('sweep.json'), JSON.stringify({ seed: SEED, rows }, null, 2));
       await info.attach('sweep', { path: info.outputPath('sweep.json'), contentType: 'application/json' });
-      expect(rows.filter((r) => r.result === 'fail').map((r) => `${r.route} | ${r.check}: ${r.evidence?.slice(0, 160)}`), 'See attached sweep.json for full findings').toEqual([]);
+      expect(rows.filter((r) => r.result === 'fail').map((r) => `${r.route} | ${r.check}: ${r.evidence?.slice(0, 900)}`), 'See attached sweep.json for full findings').toEqual([]);
     },
   };
 }
