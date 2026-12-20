@@ -223,7 +223,15 @@ export async function keyboard(page: Page) {
 export async function escapeDialog(page: Page, timeout?: number) {
   const dialog = page.locator('dialog[open]');
   if (await dialog.count()) {
-    const closesPanel = await dialog.first().getAttribute('aria-labelledby') === 'panel-title';
+    // Read the label in one page step: a panel that closes between the count
+    // and a locator read would otherwise leave the read waiting for a dialog
+    // that is already gone (a harness race, not a product defect).
+    const label = await page.evaluate(() => {
+      const open = document.querySelector('dialog[open]');
+      return open ? open.getAttribute('aria-labelledby') ?? '' : null;
+    });
+    if (label === null) return;
+    const closesPanel = label === 'panel-title';
     const previousURL = page.url();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0, { timeout });
@@ -304,7 +312,13 @@ export async function monkey(page: Page, route: string) {
       await summaries.nth(index).press('Enter');
       actions.push(`disclose:${index}`);
     } else if (action === 'search') {
-      await searches.first().fill(n % 2 ? '' : 'synthetic');
+      const value = n % 2 ? '' : 'synthetic';
+      await searches.first().fill(value);
+      // The Posts search is debounced into the address (350 ms). Wait for that
+      // navigation to land, or it can overwrite the next click's navigation.
+      if (await searches.first().getAttribute('id') === 'posts-search') {
+        await expect.poll(() => new URL(page.url()).searchParams.get('q') ?? '', { timeout: 5000 }).toBe(value);
+      }
       await expect(page.locator('main [aria-live]').filter({ hasText: /^Searching/ })).toHaveCount(0);
       await settled(page);
       actions.push(`search:${n % 2 ? '' : 'synthetic'}`);
@@ -351,7 +365,7 @@ export function report(page: Page, info: TestInfo, role: Role) {
     async finish() {
       await writeFile(info.outputPath('sweep.json'), JSON.stringify({ seed: SEED, rows }, null, 2));
       await info.attach('sweep', { path: info.outputPath('sweep.json'), contentType: 'application/json' });
-      expect(rows.filter((r) => r.result === 'fail').map((r) => `${r.route} | ${r.check}: ${r.evidence?.slice(0, 160)}`), 'See attached sweep.json for full findings').toEqual([]);
+      expect(rows.filter((r) => r.result === 'fail').map((r) => `${r.route} | ${r.check}: ${r.evidence?.slice(0, 900)}`), 'See attached sweep.json for full findings').toEqual([]);
     },
   };
 }
