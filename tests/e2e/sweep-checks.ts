@@ -10,7 +10,7 @@ export const LEGACY_REDIRECTS = [
   ['/backlog?post=SYN-L001', '/review?post=SYN-L001'], ['/review?layout=cards', '/review'],
 ] as const;
 export const ROUTES = [
-  '/', '/review', '/review?view=ideas',
+  '/', '/add', '/review', '/review?view=ideas',
   '/ready', '/schedule', '/schedule?view=month&month=2026-10',
   '/schedule?view=list&week=2026-10-01', '/published', '/visuals', '/reconcile',
   '/login', '/replies', '/replies/library', '/replies/resources', '/replies/facts', '/replies/images', '/replies/settings',
